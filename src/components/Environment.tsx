@@ -1,43 +1,16 @@
-import { useControls } from 'leva'
 import { useEffect, useRef } from 'react'
-import { SpotLight as ThreeSpotLight, Vector3 } from 'three'
+import { Vector3, type DirectionalLight } from 'three'
 
 import { useShadowHelper } from '@hooks'
+import { useEnvironmentControls } from '@utils'
 
 import { Snow } from './Snow'
 
 export function Environment() {
-  const { helpers, ambientLightIntensity, lightIntensity, lightPosition, color } = useControls(
-    'environment',
-    {
-      helpers: false,
-      ambientLightIntensity: {
-        value: 1,
-        min: 0,
-        max: 20,
-        step: 0.01,
-        label: 'ambient intensity',
-      },
-      lightIntensity: {
-        value: 10,
-        min: 0,
-        max: 20,
-        step: 0.01,
-        label: 'light intensity',
-      },
-      lightPosition: {
-        value: [-8, 10, -6],
-        min: 0,
-        max: 20,
-        step: 0.01,
-        label: 'light position',
-      },
-      color: '#FFB36A',
-    },
-    { collapsed: true },
-  )
+  const { helpers, ambientLightIntensity, lightIntensity, lightPosition, color } =
+    useEnvironmentControls()
 
-  const lightRef = useRef<ThreeSpotLight>(null!)
+  const lightRef = useRef<DirectionalLight>(null)
   const helperRef = useShadowHelper(lightRef)
 
   useEffect(() => {

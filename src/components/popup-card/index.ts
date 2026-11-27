@@ -1,1 +1,1 @@
-export * from './PupupCard'
+export * from './PopupCard'

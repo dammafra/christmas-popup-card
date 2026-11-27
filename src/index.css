@@ -12,5 +12,5 @@
 html,
 body,
 #root {
-  @apply fixed inset-0 overflow-hidden bg-black touch-pan-y overscroll-none;
+  @apply fixed inset-0 touch-pan-y overflow-hidden overscroll-none bg-black;
 }

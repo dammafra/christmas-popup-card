@@ -38,12 +38,18 @@ https://github.com/user-attachments/assets/a7ba26e6-64bc-4834-a015-ccf8530e91bb
 
 ## Setup
 
+Use Node.js 20.19+ in the 20.x line, or Node.js 22.12+.
+
 ```bash
-# Install dependencies (only the first time)
-npm install
+# Install the versions pinned in the lockfile
+npm ci
 
 # Run the local server at localhost:5173
 npm run dev
+
+# Lint and format with Oxlint and Oxfmt
+npm run lint
+npm run format
 
 # Build for production in the dist/ directory
 npm run build

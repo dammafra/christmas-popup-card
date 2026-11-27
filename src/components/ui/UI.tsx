@@ -80,7 +80,7 @@ export function UI() {
 
   return (
     <div
-      className="fixed left-0 w-full pointer-events-none font-satisfy text-white text-lg select-none z-20"
+      className="pointer-events-none fixed left-0 z-20 w-full font-satisfy text-lg text-white select-none"
       style={{
         height: viewportHeight,
         top: viewportOffsetTop,
@@ -90,7 +90,7 @@ export function UI() {
         (spring, show) =>
           show && (
             <Button
-              className="absolute! bottom-4 left-1/2 -translate-x-1/2 text-2xl w-26"
+              className="absolute! bottom-4 left-1/2 w-26 -translate-x-1/2 text-2xl"
               style={spring}
               onClick={() => setPhase(DirectionPhase.OPENING)}
             >
@@ -103,7 +103,7 @@ export function UI() {
         (spring, show) =>
           show && (
             <Button
-              className="absolute! bottom-4 left-1/2 -translate-x-1/2 text-2xl w-26"
+              className="absolute! bottom-4 left-1/2 w-26 -translate-x-1/2 text-2xl"
               style={spring}
               onClick={() => setPhase(DirectionPhase.END)}
             >
@@ -119,7 +119,7 @@ export function UI() {
               {innerMenuTransition(
                 (spring, editing) =>
                   editing && (
-                    <a.div className="absolute bottom-0 right-0 flex flex-col gap-2" style={spring}>
+                    <a.div className="absolute right-0 bottom-0 flex flex-col gap-2" style={spring}>
                       {editMenuTransition(
                         (spring, preview) =>
                           preview && (
@@ -191,7 +191,7 @@ export function UI() {
 
               <div
                 className={clsx(
-                  'absolute max-md:top-0 md:-bottom-1 right-0 text-right transition-[right]',
+                  'absolute right-0 text-right transition-[right] max-md:top-0 md:-bottom-1',
                   editMode && 'md:right-28',
                 )}
               >
@@ -206,7 +206,7 @@ export function UI() {
                     <p>{isTouch ? 'Move with two fingers' : 'Right click and drag to move'}</p>
                     <p>{isTouch ? 'Pinch to zoom' : 'Scroll to zoom'}</p>
                     {editMode && (
-                      <p className="max-md:order-first mb-4 md:mt-8">
+                      <p className="mb-4 max-md:order-first md:mt-8">
                         Review the content and share once ready
                       </p>
                     )}

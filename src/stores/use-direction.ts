@@ -1,12 +1,14 @@
 import { create } from 'zustand'
 
-export enum DirectionPhase {
-  LOADING = 1,
-  DEDICATION,
-  OPENING,
-  MESSAGE,
-  END,
-}
+export const DirectionPhase = {
+  LOADING: 1,
+  DEDICATION: 2,
+  OPENING: 3,
+  MESSAGE: 4,
+  END: 5,
+} as const
+
+export type DirectionPhase = (typeof DirectionPhase)[keyof typeof DirectionPhase]
 
 type DirectionStore = {
   phase: DirectionPhase

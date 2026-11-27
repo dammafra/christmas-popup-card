@@ -1,25 +1,14 @@
 import { GizmoHelper, GizmoViewport } from '@react-three/drei'
-import { useControls } from 'leva'
-import { Perf } from 'r3f-perf'
+import { PerfMonitor } from 'r3f-monitor'
 
-import { useDebug } from '@hooks'
+import { useHelpersControls } from '@utils'
 
 interface HelpersProps {
   gizmoRenderPriority?: number
 }
 
 export function Helpers({ gizmoRenderPriority }: HelpersProps) {
-  const debug = useDebug()
-
-  const { grid, axes, gizmo } = useControls(
-    'helpers',
-    {
-      grid: false,
-      axes: false,
-      gizmo: debug,
-    },
-    { order: 3, collapsed: true },
-  )
+  const { grid, axes, gizmo, perf } = useHelpersControls()
 
   return (
     <>
@@ -32,7 +21,7 @@ export function Helpers({ gizmoRenderPriority }: HelpersProps) {
         </GizmoHelper>
       )}
 
-      {debug && <Perf showGraph={false} position="top-right" />}
+      {perf && <PerfMonitor showGraph={false} displayType="classic" />}
     </>
   )
 }

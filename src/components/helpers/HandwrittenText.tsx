@@ -8,6 +8,7 @@ const FONT_URL = '/fonts/satisfy.vara.json' // Ensure this path is correct
 const SCALE = 0.04
 const SAMPLE_RESOLUTION = 1
 const PARSE_TIME_LIMIT_MS = 12
+const EMPTY_STROKES: Vector3[][] = []
 
 interface VaraGlyph {
   paths: { mx: number; my: number; d: string; dy: number }[]
@@ -31,8 +32,7 @@ interface VaraFontOptions {
 
 function useVaraFont(text: string, options: VaraFontOptions) {
   const [fontData, setFontData] = useState<VaraFontData | null>(null)
-  const [strokes, setStrokes] = useState<Vector3[][]>([])
-  const [isParsing, setIsParsing] = useState(false)
+  const [parsed, setParsed] = useState<{ text: string; strokes: Vector3[][] } | null>(null)
 
   // 1. Load Font
   useEffect(() => {
@@ -44,13 +44,9 @@ function useVaraFont(text: string, options: VaraFontOptions) {
 
   // 2. Parse Text in Chunks
   useEffect(() => {
-    if (!fontData || !text) {
-      setStrokes([])
-      return
-    }
+    if (!fontData || !text) return
 
     let isCancelled = false
-    setIsParsing(true)
 
     const pathElem = document.createElementNS('http://www.w3.org/2000/svg', 'path')
 
@@ -173,10 +169,7 @@ function useVaraFont(text: string, options: VaraFontOptions) {
       })
 
       if (tempStrokes.length === 0) {
-        if (!isCancelled) {
-          setStrokes([])
-          setIsParsing(false)
-        }
+        if (!isCancelled) setParsed({ text, strokes: EMPTY_STROKES })
         return
       }
 
@@ -194,10 +187,7 @@ function useVaraFont(text: string, options: VaraFontOptions) {
         finalStrokes.push(stroke.map(p => new Vector3().addVectors(p, globalOffset)))
       })
 
-      if (!isCancelled) {
-        setStrokes(finalStrokes)
-        setIsParsing(false)
-      }
+      if (!isCancelled) setParsed({ text, strokes: finalStrokes })
     }
 
     generate()
@@ -216,7 +206,7 @@ function useVaraFont(text: string, options: VaraFontOptions) {
     options.center,
   ])
 
-  return { strokes, isParsing }
+  return parsed?.text === text ? parsed.strokes : EMPTY_STROKES
 }
 
 // --- Render Component: Optimized ---
@@ -268,36 +258,26 @@ function HandwrittenTextContent({
   if (!strokes.length) return null
 
   const pointsToDraw = Math.floor(totalPoints * progress)
-  let accumulatedPoints = 0
+  const lines: JSX.Element[] = []
+  let start = 0
 
-  return (
-    <>
-      {strokes.map((pts, i) => {
-        const start = accumulatedPoints
-        const end = start + pts.length
-        accumulatedPoints = end
+  for (const [index, points] of strokes.entries()) {
+    const drawCount = pointsToDraw - start
+    if (drawCount < 2) break
 
-        if (pointsToDraw < start) return null
+    lines.push(
+      <Line
+        key={index}
+        points={drawCount >= points.length ? points : points.slice(0, drawCount)}
+        color={color}
+        lineWidth={lineWidth}
+        worldUnits
+      />,
+    )
+    start += points.length
+  }
 
-        if (pointsToDraw >= end) {
-          return <Line key={i} points={pts} color={color} lineWidth={lineWidth} worldUnits />
-        }
-
-        const drawCount = pointsToDraw - start
-        if (drawCount < 2) return null
-
-        return (
-          <Line
-            key={i}
-            points={pts.slice(0, drawCount)}
-            color={color}
-            lineWidth={lineWidth}
-            worldUnits
-          />
-        )
-      })}
-    </>
-  )
+  return <>{lines}</>
 }
 
 // --- Main Component ---
@@ -325,7 +305,7 @@ export function HandwrittenText({
   onResolve,
   ...props
 }: HandwrittenTextProps) {
-  const { strokes } = useVaraFont(children, {
+  const strokes = useVaraFont(children, {
     letterSpacing,
     spaceWidth,
     maxWidth,

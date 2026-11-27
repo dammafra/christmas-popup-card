@@ -15,18 +15,17 @@ function sanitize(string: string) {
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .normalize('NFC')
-    .replace(
-      /[^\x00-\x7F~`!@#$%^&*()_+\-={}$begin:math:display$$end:math:display$:"<>?;',./\\|]/g,
-      '',
-    )
+    .replace(/[^\p{ASCII}]/gu, '')
 }
 
-export enum EditorPhase {
-  DEDICATION = 1,
-  MESSAGE,
-  PREVIEW,
-  SHARE,
-}
+export const EditorPhase = {
+  DEDICATION: 1,
+  MESSAGE: 2,
+  PREVIEW: 3,
+  SHARE: 4,
+} as const
+
+export type EditorPhase = (typeof EditorPhase)[keyof typeof EditorPhase]
 
 type EditorStore = {
   enabled: boolean

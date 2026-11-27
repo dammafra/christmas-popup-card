@@ -1,4 +1,4 @@
-import { useDetectGPU } from '@react-three/drei'
+import { useGpuTier } from 'r3f-monitor'
 import { Suspense } from 'react'
 import { NoToneMapping, PCFShadowMap, ReinhardToneMapping } from 'three'
 
@@ -12,7 +12,7 @@ import { Loading } from './Loading'
 import { PostProcessing } from './PostProcessing'
 
 export function Experience() {
-  const { tier } = useDetectGPU()
+  const { tier } = useGpuTier()
 
   return (
     <>
