@@ -9,6 +9,25 @@
   font-family: 'Satisfy';
 }
 
+@layer components {
+  .editor-footer {
+    display: grid;
+    grid-template-areas:
+      'instructions instructions'
+      'cancel actions';
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: --spacing(2);
+  }
+
+  @media (min-aspect-ratio: 1/1) {
+    .editor-footer {
+      grid-template-areas: 'cancel instructions actions';
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+}
+
 html,
 body,
 #root {

@@ -1,11 +1,19 @@
 import { a, config, useTransition } from '@react-spring/web'
-import clsx from 'clsx'
 
 import { useDebug, useIsTouch, useVisualViewport } from '@hooks'
 import { DirectionPhase, EditorPhase, useDirection, useEditor } from '@stores'
 import { generateURL } from '@utils'
 
 import { Button } from './Button'
+
+const transitionConfig = {
+  from: { opacity: 0 },
+  enter: { opacity: 1 },
+  leave: { opacity: 0 },
+  config: config.molasses,
+}
+
+const editorButtonClassName = 'max-md:w-24 max-md:min-w-0!'
 
 export function UI() {
   const debug = useDebug()
@@ -14,9 +22,7 @@ export function UI() {
 
   const phase = useDirection(s => s.phase)
   const setPhase = useDirection(s => s.setPhase)
-
   const open = useDirection(s => s.open)
-  const setOpen = useDirection(s => s.setOpen)
 
   const editMode = useEditor(s => s.enabled)
   const setEditMode = useEditor(s => s.setEnabled)
@@ -25,13 +31,9 @@ export function UI() {
 
   const dedication = useEditor(s => s.dedication)
   const message = useEditor(s => s.message)
-
-  const transitionConfig = {
-    from: { opacity: 0 },
-    enter: { opacity: 1 },
-    leave: { opacity: 0 },
-    config: config.molasses,
-  }
+  const isPreview = editorPhase >= EditorPhase.PREVIEW
+  const isWriting = editMode && !isPreview
+  const foldInstruction = `Double ${isTouch ? 'tap' : 'click'} to ${open ? 'fold' : 'unfold'}`
 
   const startActionTransition = useTransition(phase === DirectionPhase.DEDICATION, {
     ...transitionConfig,
@@ -42,8 +44,8 @@ export function UI() {
     transitionConfig,
   )
   const mainMenuTransition = useTransition(phase === DirectionPhase.END, transitionConfig)
-  const innerMenuTransition = useTransition(editMode, transitionConfig)
-  const editMenuTransition = useTransition(editorPhase >= EditorPhase.PREVIEW, transitionConfig)
+  const footerTransition = useTransition(editMode, transitionConfig)
+  const editButtonTransition = useTransition(isPreview, transitionConfig)
 
   const share = async () => {
     const url = await generateURL(dedication, message, debug)
@@ -51,12 +53,12 @@ export function UI() {
 
     navigator.clipboard.writeText(url)
 
-    if (navigator.canShare(toShare)) {
+    if (navigator.canShare?.(toShare)) {
       await navigator.share(toShare)
     }
   }
 
-  const EDIT_WIZARD = {
+  const editorAction = {
     [EditorPhase.DEDICATION]: {
       label: 'Next',
       action: () => setEditorPhase(EditorPhase.MESSAGE),
@@ -76,7 +78,7 @@ export function UI() {
       disabled: !editMode,
     },
     [EditorPhase.SHARE]: { label: 'URL Copied', action: share, disabled: !editMode },
-  }
+  }[editorPhase]
 
   return (
     <div
@@ -116,103 +118,91 @@ export function UI() {
         (spring, show) =>
           show && (
             <a.div className="absolute inset-4" style={spring}>
-              {innerMenuTransition(
-                (spring, editing) =>
-                  editing && (
-                    <a.div className="absolute right-0 bottom-0 flex flex-col gap-2" style={spring}>
-                      {editMenuTransition(
+              {footerTransition((spring, editing) =>
+                editing ? (
+                  <a.div className="editor-footer absolute inset-x-0 bottom-0" style={spring}>
+                    <Button
+                      className="justify-self-start [grid-area:cancel]"
+                      onClick={() => setEditMode(false)}
+                      disabled={!editMode}
+                    >
+                      Cancel
+                    </Button>
+
+                    {editMode && (
+                      <div className="text-center leading-tight [grid-area:instructions]">
+                        {isWriting ? (
+                          <>
+                            <p className="tracking-tighter">Special characters may be replaced</p>
+                            <p className="tracking-tighter">Do not share personal information</p>
+                          </>
+                        ) : (
+                          <p>Review the content and share once ready</p>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="flex max-w-full gap-2 justify-self-end [grid-area:actions]">
+                      {editButtonTransition(
                         (spring, preview) =>
                           preview && (
-                            <a.div className="flex flex-col gap-2" style={spring}>
-                              <Button
-                                onClick={() => setOpen(!open)}
-                                disabled={!editMode || editorPhase < EditorPhase.PREVIEW}
-                              >
-                                {open ? 'Fold' : 'Unfold'}
-                              </Button>
-                              <Button
-                                onClick={() => setEditorPhase(EditorPhase.DEDICATION)}
-                                disabled={!editMode || editorPhase < EditorPhase.PREVIEW}
-                              >
-                                Edit
-                              </Button>
-                            </a.div>
+                            <Button
+                              className={editorButtonClassName}
+                              onClick={() => setEditorPhase(EditorPhase.DEDICATION)}
+                              disabled={!editMode || !isPreview}
+                              style={spring}
+                            >
+                              Edit
+                            </Button>
                           ),
                       )}
 
                       <Button
-                        onClick={EDIT_WIZARD[editorPhase].action}
-                        disabled={EDIT_WIZARD[editorPhase].disabled}
+                        className={editorButtonClassName}
+                        onClick={editorAction.action}
+                        disabled={editorAction.disabled}
                       >
-                        {EDIT_WIZARD[editorPhase].label}
+                        {editorAction.label}
                       </Button>
-                    </a.div>
-                  ),
-              )}
-
-              {innerMenuTransition((spring, editing) =>
-                editing ? (
-                  <Button
-                    className="absolute! bottom-0"
-                    onClick={() => setEditMode(false)}
-                    disabled={!editMode}
+                    </div>
+                  </a.div>
+                ) : (
+                  <a.div
+                    className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2"
+                    inert={editMode}
                     style={spring}
                   >
-                    Cancel
-                  </Button>
-                ) : (
-                  <a.div className="absolute bottom-0 flex flex-col gap-2" style={spring}>
-                    <p>
-                      Made with ♥︎ by{' '}
-                      <a
-                        className={clsx(
-                          'underline hover:bg-white/20',
-                          !editMode && 'pointer-events-auto cursor-pointer',
-                        )}
-                        target="_blank"
-                        href="https://dammafra.dev"
-                      >
-                        dammafra
-                      </a>
-                    </p>
-                    <Button onClick={() => setOpen(!open)} disabled={editMode}>
-                      {open ? 'Fold' : 'Unfold'} the greeting card
-                    </Button>
+                    <div className="flex flex-col gap-2">
+                      <p>
+                        Made with ♥︎ by{' '}
+                        <a
+                          className="pointer-events-auto cursor-pointer underline hover:bg-white/20"
+                          target="_blank"
+                          href="https://dammafra.dev"
+                        >
+                          dammafra
+                        </a>
+                      </p>
+                      <Button href="https://www.buymeacoffee.com/dammafra" target="_blank">
+                        <img src="./bmc.png" alt="" className="h-6" />
+                        Buy me a coffee
+                      </Button>
+                    </div>
                     <Button onClick={() => setEditMode(true)} disabled={editMode}>
-                      Share your wishes
-                    </Button>
-                    <Button href="https://www.buymeacoffee.com/dammafra" target="_blank">
-                      <img src="./bmc.png" alt="Buy Me A Coffee" className="h-6" />
-                      Buy me a coffee
+                      Share
                     </Button>
                   </a.div>
                 ),
               )}
 
-              <div
-                className={clsx(
-                  'absolute right-0 text-right transition-[right] max-md:top-0 md:-bottom-1',
-                  editMode && 'md:right-28',
-                )}
-              >
-                {editMode && editorPhase < EditorPhase.PREVIEW ? (
-                  <a.div style={spring}>
-                    <p className="tracking-tighter">Special characters may be replaced</p>
-                    <p className="tracking-tighter">Do not share personal information</p>
-                  </a.div>
-                ) : (
-                  <a.div style={spring} className="flex flex-col">
-                    <p>{isTouch ? 'Rotate with one finger' : 'Left click and drag to rotate'}</p>
-                    <p>{isTouch ? 'Move with two fingers' : 'Right click and drag to move'}</p>
-                    <p>{isTouch ? 'Pinch to zoom' : 'Scroll to zoom'}</p>
-                    {editMode && (
-                      <p className="mb-4 max-md:order-first md:mt-8">
-                        Review the content and share once ready
-                      </p>
-                    )}
-                  </a.div>
-                )}
-              </div>
+              {!isWriting && (
+                <div>
+                  <p>{foldInstruction}</p>
+                  <p>{isTouch ? 'Rotate with one finger' : 'Left click and drag to rotate'}</p>
+                  <p>{isTouch ? 'Move with two fingers' : 'Right click and drag to move'}</p>
+                  <p>{isTouch ? 'Pinch to zoom' : 'Scroll to zoom'}</p>
+                </div>
+              )}
             </a.div>
           ),
       )}
