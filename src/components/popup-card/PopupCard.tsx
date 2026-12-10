@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type JSX } from 'react'
 import { AnimationClip, FrontSide, LoopOnce, Mesh, MeshStandardMaterial, Object3D } from 'three'
 
 import { DirectionPhase, useDirection, useEditor } from '@stores'
+import { cardModelURL } from '@utils'
 
 import { Dedication } from './Dedication'
 import { DedicationEditor } from './DedicationEditor'
@@ -54,7 +55,7 @@ export function PopupCard(props: JSX.IntrinsicElements['group']) {
   const editMode = useEditor(s => s.enabled)
 
   const capabilities = useThree(s => s.gl.capabilities)
-  const { scene, animations } = useGLTF('/models/popup-card-compressed.glb')
+  const { scene, animations } = useGLTF(cardModelURL)
   const { actions } = useAnimations<AnimationClip>(animations, scene)
 
   const animationTimeScale = 1.5
@@ -139,4 +140,4 @@ export function PopupCard(props: JSX.IntrinsicElements['group']) {
   )
 }
 
-useGLTF.preload('/models/popup-card-compressed.glb')
+useGLTF.preload(cardModelURL)

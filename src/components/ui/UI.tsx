@@ -1,10 +1,12 @@
 import { a, config, useTransition } from '@react-spring/web'
+import { useState } from 'react'
 
 import { useDebug, useIsTouch, useVisualViewport } from '@hooks'
 import { DirectionPhase, EditorPhase, useDirection, useEditor } from '@stores'
 import { generateURL } from '@utils'
 
 import { Button } from './Button'
+import { CardARLink } from './CardARLink'
 
 const transitionConfig = {
   from: { opacity: 0 },
@@ -16,6 +18,7 @@ const transitionConfig = {
 const editorButtonClassName = 'max-md:w-24 max-md:min-w-0!'
 
 export function UI() {
+  const [arSlot, setARSlot] = useState<HTMLDivElement | null>(null)
   const debug = useDebug()
   const isTouch = useIsTouch()
   const { height: viewportHeight, offsetTop: viewportOffsetTop } = useVisualViewport()
@@ -88,6 +91,8 @@ export function UI() {
         top: viewportOffsetTop,
       }}
     >
+      {phase >= DirectionPhase.DEDICATION && <CardARLink target={editMode ? null : arSlot} />}
+
       {startActionTransition(
         (spring, show) =>
           show && (
@@ -188,9 +193,12 @@ export function UI() {
                         Buy me a coffee
                       </Button>
                     </div>
-                    <Button onClick={() => setEditMode(true)} disabled={editMode}>
-                      Share
-                    </Button>
+                    <div className="flex flex-col gap-2">
+                      <div ref={setARSlot} className="contents" />
+                      <Button onClick={() => setEditMode(true)} disabled={editMode}>
+                        Share
+                      </Button>
+                    </div>
                   </a.div>
                 ),
               )}

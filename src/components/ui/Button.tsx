@@ -9,15 +9,12 @@ export const Button = animated(
     disabled,
     ...props
   }: JSX.IntrinsicElements['button'] & JSX.IntrinsicElements['a']) => {
-    const cornerBaseClassName =
-      'absolute size-4 group-hover:size-full group-active:size-full transition-[width,height] ease-in'
-
     const TagName = props.href ? a.a : a.button
 
     return (
       <TagName
         className={clsx(
-          'group pointer-events-auto relative flex min-h-12 min-w-24 cursor-pointer items-center justify-center gap-2 px-2 text-center transition-[background] hover:bg-white/20 active:bg-white/20',
+          'button-frame pointer-events-auto relative flex min-h-12 min-w-24 cursor-pointer items-center justify-center gap-2 px-2 text-center transition-[background] hover:bg-white/20 active:bg-white/20',
           disabled && 'pointer-events-none opacity-50',
           className,
         )}
@@ -25,12 +22,6 @@ export const Button = animated(
         {...props}
       >
         {children}
-
-        {/* Corners */}
-        <span className={clsx(cornerBaseClassName, 'top-0 left-0 border-t-2 border-l-2')} />
-        <span className={clsx(cornerBaseClassName, 'top-0 right-0 border-t-2 border-r-2')} />
-        <span className={clsx(cornerBaseClassName, 'bottom-0 left-0 border-b-2 border-l-2')} />
-        <span className={clsx(cornerBaseClassName, 'right-0 bottom-0 border-r-2 border-b-2')} />
       </TagName>
     )
   },

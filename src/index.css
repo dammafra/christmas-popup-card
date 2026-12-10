@@ -10,6 +10,30 @@
 }
 
 @layer components {
+  .button-frame::before {
+    --corner-length: 1rem;
+    --corner-line: linear-gradient(currentColor, currentColor);
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    content: '';
+    background:
+      var(--corner-line) top left / var(--corner-length) 2px,
+      var(--corner-line) top left / 2px var(--corner-length),
+      var(--corner-line) top right / var(--corner-length) 2px,
+      var(--corner-line) top right / 2px var(--corner-length),
+      var(--corner-line) bottom left / var(--corner-length) 2px,
+      var(--corner-line) bottom left / 2px var(--corner-length),
+      var(--corner-line) bottom right / var(--corner-length) 2px,
+      var(--corner-line) bottom right / 2px var(--corner-length);
+    background-repeat: no-repeat;
+    transition: background-size 150ms ease-in;
+  }
+
+  .button-frame:is(:hover, :active)::before {
+    --corner-length: 100%;
+  }
+
   .editor-footer {
     display: grid;
     grid-template-areas:
