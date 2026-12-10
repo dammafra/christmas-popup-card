@@ -21,7 +21,7 @@ import {
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
-import { cardModelURL, type ReceivedCardText } from '@utils'
+import { cardModelURL, createCardInteriorVisibility, type ReceivedCardText } from '@utils'
 
 import { makeCardTexture } from './card-ar-texture'
 
@@ -128,6 +128,7 @@ export async function renderCardAR(
 ) {
   // Each session owns its transforms. Geometry and textures belong to the prepared card.
   const model = prepared.model.clone()
+  const setInteriorVisible = createCardInteriorVisibility(model)
   const scene = new Scene()
   const camera = new PerspectiveCamera()
   const mixer = new AnimationMixer(model)
@@ -233,6 +234,7 @@ export async function renderCardAR(
         }
       }
       mixer.update(Math.min((time - (previousTime ?? time)) / 1000, 0.05))
+      setInteriorVisible(open || action.time > 0)
       previousTime = time
       xrRenderer.render(scene, camera)
     })

@@ -1,11 +1,11 @@
 import { useSpring } from '@react-spring/three'
 import { useAnimations, useGLTF } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useRef, useState, type JSX } from 'react'
+import { useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import { AnimationClip, FrontSide, LoopOnce, Mesh, MeshStandardMaterial, Object3D } from 'three'
 
 import { DirectionPhase, EditorPhase, useDirection, useEditor } from '@stores'
-import { cardModelURL } from '@utils'
+import { cardModelURL, createCardInteriorVisibility } from '@utils'
 
 import { CardFoldTarget } from './CardFoldTarget'
 import { Dedication } from './Dedication'
@@ -60,7 +60,12 @@ export function PopupCard(props: JSX.IntrinsicElements['group']) {
     ? editorPhase >= EditorPhase.PREVIEW
     : directionPhase === DirectionPhase.END
   const capabilities = useThree(s => s.gl.capabilities)
-  const { scene, animations } = useGLTF(cardModelURL)
+  const { scene: asset, animations } = useGLTF(cardModelURL)
+  const { scene, setInteriorVisible } = useMemo(() => {
+    const scene = asset.clone()
+    // Capture the model's branches before prepareCard attaches the cover text.
+    return { scene, setInteriorVisible: createCardInteriorVisibility(scene) }
+  }, [asset])
   const { actions } = useAnimations<AnimationClip>(animations, scene)
 
   const animationTimeScale = 1.5
@@ -126,6 +131,7 @@ export function PopupCard(props: JSX.IntrinsicElements['group']) {
   })
 
   useFrame(() => {
+    setInteriorVisible(openTrigger || openAction.current.time > 0)
     if (glow !== bounceStarted.current) setGlow(bounceStarted.current)
 
     updateTreeGlow(emissiveMaterialsRef.current, emissiveIntensity.get())
