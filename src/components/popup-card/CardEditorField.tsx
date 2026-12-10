@@ -3,6 +3,7 @@ import { Html } from '@react-three/drei'
 import { useRef, useState, type ComponentProps, type ReactNode } from 'react'
 
 import { TextArea } from '@components/ui'
+import { fadeTransition } from '@components/ui/fade-transition'
 import { useEditor, type EditorPhase } from '@stores'
 
 type CardEditorFieldProps = Pick<ComponentProps<typeof Html>, 'position' | 'rotation'> &
@@ -24,14 +25,16 @@ export function CardEditorField({
   rotation,
   ...textAreaProps
 }: CardEditorFieldProps) {
+  const editing = useEditor(s => s.enabled)
   const active = useEditor(s => s.enabled && s.phase === phase)
+  const session = useEditor(s => s.session)
   const field = useRef<HTMLDivElement>(null)
   const [preview, setPreview] = useState(true)
 
   const transition = useTransition(active ? [phase] : [], {
-    from: { opacity: 0 },
+    ...fadeTransition,
     enter: {
-      opacity: 1,
+      ...fadeTransition.enter,
       onRest: ({ finished }) => {
         const editor = useEditor.getState()
         if (finished && editor.enabled && editor.phase === phase) {
@@ -39,7 +42,6 @@ export function CardEditorField({
         }
       },
     },
-    leave: { opacity: 0 },
     delay: active ? delay : 0,
     onStart: () => setPreview(!active),
   })
@@ -57,8 +59,9 @@ export function CardEditorField({
           zIndexRange={[10, 0]}
           pointerEvents={active ? 'auto' : 'none'}
         >
-          <a.div style={spring}>
+          <a.div style={spring} inert={!active}>
             <TextArea
+              key={session}
               {...textAreaProps}
               defaultValue={value}
               onChange={e => setValue(e.target.value)}
@@ -66,7 +69,7 @@ export function CardEditorField({
           </a.div>
         </Html>
       ))}
-      {children(preview)}
+      {editing && children(preview)}
     </>
   )
 }

@@ -29,6 +29,7 @@ export type EditorPhase = (typeof EditorPhase)[keyof typeof EditorPhase]
 
 type EditorStore = {
   enabled: boolean
+  session: number
   setEnabled: (enabled: boolean) => void
 
   phase: EditorPhase
@@ -43,9 +44,11 @@ type EditorStore = {
 
 export const useEditor = create<EditorStore>()(set => ({
   enabled: false,
+  session: 0,
   setEnabled: enabled => {
-    set(() => ({
+    set(state => ({
       enabled,
+      session: enabled ? state.session + 1 : state.session,
       phase: EditorPhase.DEDICATION,
       dedication: '',
       message: '',

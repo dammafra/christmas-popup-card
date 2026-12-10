@@ -1,3 +1,4 @@
+import { a, useTransition } from '@react-spring/web'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -5,6 +6,7 @@ import type { ReceivedCardText } from '@utils'
 
 import type { CardARStage, PreparedCardAR, renderCardAR } from '../ar/card-ar-session'
 import { Button } from './Button'
+import { fadeTransition } from './fade-transition'
 
 const statusText = {
   loading: 'Loading the card…',
@@ -40,9 +42,11 @@ export function AndroidCardAR({
 }) {
   const [prepared, setPrepared] = useState<{ card: PreparedCardAR; render: typeof renderCardAR }>()
   const [stage, setStage] = useState<'loading' | CardARStage>()
-  const [failed, setFailed] = useState(false)
   const overlay = useRef<HTMLDivElement>(null)
   const activeRun = useRef<ARRun>(null)
+  const launchTransition = useTransition(Boolean(prepared), fadeTransition)
+  const statusTransition = useTransition(stage ? [stage] : [], fadeTransition)
+  const exitTransition = useTransition(Boolean(stage), fadeTransition)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -98,7 +102,6 @@ export function AndroidCardAR({
     const controller = new AbortController()
     const run: ARRun = { controller }
     activeRun.current = run
-    setFailed(false)
     setStage('loading')
 
     try {
@@ -129,9 +132,13 @@ export function AndroidCardAR({
       await prepared.render(session, controller.signal, prepared.card, setStage)
     } catch {
       if (activeRun.current !== run) return
-      if (!controller.signal.aborted && !run.ending) setFailed(true)
+      const failed = !controller.signal.aborted && !run.ending
       await endRun(run).catch(() => undefined)
       finishRun(run)
+      if (failed) {
+        window.alert('Something went wrong in AR.')
+        setPrepared(undefined)
+      }
     }
   }
 
@@ -144,14 +151,20 @@ export function AndroidCardAR({
   return (
     <>
       {target &&
-        prepared &&
         createPortal(
-          <div className="flex flex-col">
-            <Button onClick={startAR} disabled={Boolean(stage)}>
-              AR
-            </Button>
-            {failed && <p role="status">AR could not start.</p>}
-          </div>,
+          launchTransition(
+            (spring, ready) =>
+              ready && (
+                <Button
+                  onClick={startAR}
+                  disabled={Boolean(stage)}
+                  inert={!prepared}
+                  style={spring}
+                >
+                  AR
+                </Button>
+              ),
+          ),
           target,
         )}
       {createPortal(
@@ -159,18 +172,28 @@ export function AndroidCardAR({
           ref={overlay}
           className="pointer-events-none fixed inset-0 z-30 font-satisfy text-lg text-white select-none"
         >
-          {stage && (
-            <>
-              <p
-                role="status"
-                className="absolute inset-x-4 bottom-8 mx-auto w-fit rounded bg-black/70 px-4 py-2 text-center"
-              >
-                {statusText[stage]}
-              </p>
-              <Button className="absolute! top-4 right-4 rounded bg-black/70" onClick={exitAR}>
-                Exit AR
-              </Button>
-            </>
+          {statusTransition((spring, status) => (
+            <a.p
+              role="status"
+              aria-hidden={status !== stage}
+              className="absolute inset-x-4 bottom-8 mx-auto w-fit rounded bg-black/70 px-4 py-2 text-center"
+              style={spring}
+            >
+              {statusText[status]}
+            </a.p>
+          ))}
+          {exitTransition(
+            (spring, show) =>
+              show && (
+                <Button
+                  className="absolute! top-4 right-4 rounded bg-black/70"
+                  onClick={exitAR}
+                  inert={!stage}
+                  style={spring}
+                >
+                  Exit AR
+                </Button>
+              ),
           )}
         </div>,
         document.body,

@@ -137,8 +137,10 @@ export function PopupCard(props: JSX.IntrinsicElements['group']) {
       {canFold && <CardFoldTarget card={scene} />}
 
       <group ref={coverRef}>
-        {editMode ? <DedicationEditor /> : <Dedication />}
-        {editMode ? <MessageEditor /> : <Message />}
+        {!editMode && <Dedication />}
+        {!editMode && <Message />}
+        <DedicationEditor />
+        <MessageEditor />
       </group>
 
       <Glow show={glow} />

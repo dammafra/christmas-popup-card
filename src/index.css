@@ -5,18 +5,18 @@
   src: url('/fonts/satisfy.ttf');
 }
 
-@utility font-satisfy {
-  font-family: 'Satisfy';
+@theme {
+  --font-satisfy: 'Satisfy';
 }
 
 @layer components {
+  .button-frame {
+    @apply hover:before:[--corner-length:100%] active:before:[--corner-length:100%];
+  }
+
   .button-frame::before {
     --corner-length: 1rem;
     --corner-line: linear-gradient(currentColor, currentColor);
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    content: '';
     background:
       var(--corner-line) top left / var(--corner-length) 2px,
       var(--corner-line) top left / 2px var(--corner-length),
@@ -26,29 +26,7 @@
       var(--corner-line) bottom left / 2px var(--corner-length),
       var(--corner-line) bottom right / var(--corner-length) 2px,
       var(--corner-line) bottom right / 2px var(--corner-length);
-    background-repeat: no-repeat;
-    transition: background-size 150ms ease-in;
-  }
-
-  .button-frame:is(:hover, :active)::before {
-    --corner-length: 100%;
-  }
-
-  .editor-footer {
-    display: grid;
-    grid-template-areas:
-      'instructions instructions'
-      'cancel actions';
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: --spacing(2);
-  }
-
-  @media (min-aspect-ratio: 1/1) {
-    .editor-footer {
-      grid-template-areas: 'cancel instructions actions';
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
+    @apply pointer-events-none absolute inset-0 bg-no-repeat transition-[background-size] duration-150 ease-in content-[''];
   }
 }
 

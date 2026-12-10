@@ -1,4 +1,4 @@
-import { a, config, useTransition } from '@react-spring/web'
+import { a, useTransition } from '@react-spring/web'
 import { useState } from 'react'
 
 import { useDebug, useIsTouch, useVisualViewport } from '@hooks'
@@ -7,15 +7,53 @@ import { generateURL } from '@utils'
 
 import { Button } from './Button'
 import { CardARLink } from './CardARLink'
-
-const transitionConfig = {
-  from: { opacity: 0 },
-  enter: { opacity: 1 },
-  leave: { opacity: 0 },
-  config: config.molasses,
-}
+import { fadeTransition } from './fade-transition'
 
 const editorButtonClassName = 'max-md:w-24 max-md:min-w-0!'
+
+function EditorInstructions({ preview }: { preview: boolean }) {
+  const transition = useTransition(preview, {
+    ...fadeTransition,
+    initial: fadeTransition.enter,
+  })
+
+  return (
+    <div className="grid text-center leading-tight [grid-area:instructions]">
+      {transition((spring, reviewing) => (
+        <a.div
+          className="col-start-1 row-start-1"
+          style={spring}
+          aria-hidden={reviewing !== preview}
+        >
+          {reviewing ? (
+            <p>Review the content and share once ready</p>
+          ) : (
+            <>
+              <p className="tracking-tighter">Special characters may be replaced</p>
+              <p className="tracking-tighter">Do not share personal information</p>
+            </>
+          )}
+        </a.div>
+      ))}
+    </div>
+  )
+}
+
+function EditButton({ preview, onClick }: { preview: boolean; onClick: () => void }) {
+  const transition = useTransition(preview, {
+    ...fadeTransition,
+    initial: fadeTransition.enter,
+  })
+
+  return transition(
+    (spring, show) =>
+      show && (
+        <Button className={editorButtonClassName} onClick={onClick} inert={!preview} style={spring}>
+          Edit
+        </Button>
+      ),
+  )
+}
 
 export function UI() {
   const [arSlot, setARSlot] = useState<HTMLDivElement | null>(null)
@@ -38,17 +76,17 @@ export function UI() {
   const isWriting = editMode && !isPreview
   const foldInstruction = `Double ${isTouch ? 'tap' : 'click'} to ${open ? 'fold' : 'unfold'}`
 
-  const startActionTransition = useTransition(phase === DirectionPhase.DEDICATION, {
-    ...transitionConfig,
-    delay: phase === DirectionPhase.DEDICATION ? 1000 : 0,
+  const showStartAction = phase === DirectionPhase.DEDICATION
+  const showSkipAction = phase >= DirectionPhase.OPENING && phase < DirectionPhase.END
+  const showMainMenu = phase === DirectionPhase.END
+
+  const startActionTransition = useTransition(showStartAction, {
+    ...fadeTransition,
+    delay: showStartAction ? 1000 : 0,
   })
-  const skipActionTransition = useTransition(
-    phase >= DirectionPhase.OPENING && phase < DirectionPhase.END,
-    transitionConfig,
-  )
-  const mainMenuTransition = useTransition(phase === DirectionPhase.END, transitionConfig)
-  const footerTransition = useTransition(editMode, transitionConfig)
-  const editButtonTransition = useTransition(isPreview, transitionConfig)
+  const skipActionTransition = useTransition(showSkipAction, fadeTransition)
+  const mainMenuTransition = useTransition(showMainMenu, fadeTransition)
+  const controlsTransition = useTransition(!isWriting, fadeTransition)
 
   const share = async () => {
     const url = await generateURL(dedication, message, debug)
@@ -83,6 +121,11 @@ export function UI() {
     [EditorPhase.SHARE]: { label: 'URL Copied', action: share, disabled: !editMode },
   }[editorPhase]
 
+  const footerTransition = useTransition(
+    { editing: editMode, preview: isPreview, action: editorAction },
+    { ...fadeTransition, keys: item => String(item.editing) },
+  )
+
   return (
     <div
       className="pointer-events-none fixed left-0 z-20 w-full font-satisfy text-lg text-white select-none"
@@ -91,7 +134,7 @@ export function UI() {
         top: viewportOffsetTop,
       }}
     >
-      {phase >= DirectionPhase.DEDICATION && <CardARLink target={editMode ? null : arSlot} />}
+      {phase >= DirectionPhase.DEDICATION && <CardARLink target={arSlot} />}
 
       {startActionTransition(
         (spring, show) =>
@@ -99,6 +142,7 @@ export function UI() {
             <Button
               className="absolute! bottom-4 left-1/2 w-26 -translate-x-1/2 text-2xl"
               style={spring}
+              inert={!showStartAction}
               onClick={() => setPhase(DirectionPhase.OPENING)}
             >
               Unfold
@@ -112,6 +156,7 @@ export function UI() {
             <Button
               className="absolute! bottom-4 left-1/2 w-26 -translate-x-1/2 text-2xl"
               style={spring}
+              inert={!showSkipAction}
               onClick={() => setPhase(DirectionPhase.END)}
             >
               Skip
@@ -122,52 +167,35 @@ export function UI() {
       {mainMenuTransition(
         (spring, show) =>
           show && (
-            <a.div className="absolute inset-4" style={spring}>
-              {footerTransition((spring, editing) =>
+            <a.div className="absolute inset-4" style={spring} inert={!showMainMenu}>
+              {footerTransition((spring, { editing, preview, action }) =>
                 editing ? (
-                  <a.div className="editor-footer absolute inset-x-0 bottom-0" style={spring}>
+                  <a.div
+                    className="absolute inset-x-0 bottom-0 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 [grid-template-areas:'instructions_instructions'_'cancel_actions'] [@media(min-aspect-ratio:1/1)]:grid-cols-3 [@media(min-aspect-ratio:1/1)]:[grid-template-areas:'cancel_instructions_actions']"
+                    style={spring}
+                    inert={!editMode}
+                  >
                     <Button
                       className="justify-self-start [grid-area:cancel]"
                       onClick={() => setEditMode(false)}
-                      disabled={!editMode}
                     >
                       Cancel
                     </Button>
 
-                    {editMode && (
-                      <div className="text-center leading-tight [grid-area:instructions]">
-                        {isWriting ? (
-                          <>
-                            <p className="tracking-tighter">Special characters may be replaced</p>
-                            <p className="tracking-tighter">Do not share personal information</p>
-                          </>
-                        ) : (
-                          <p>Review the content and share once ready</p>
-                        )}
-                      </div>
-                    )}
+                    <EditorInstructions preview={preview} />
 
                     <div className="flex max-w-full gap-2 justify-self-end [grid-area:actions]">
-                      {editButtonTransition(
-                        (spring, preview) =>
-                          preview && (
-                            <Button
-                              className={editorButtonClassName}
-                              onClick={() => setEditorPhase(EditorPhase.DEDICATION)}
-                              disabled={!editMode || !isPreview}
-                              style={spring}
-                            >
-                              Edit
-                            </Button>
-                          ),
-                      )}
+                      <EditButton
+                        preview={preview}
+                        onClick={() => setEditorPhase(EditorPhase.DEDICATION)}
+                      />
 
                       <Button
                         className={editorButtonClassName}
-                        onClick={editorAction.action}
-                        disabled={editorAction.disabled}
+                        onClick={action.action}
+                        disabled={action.disabled}
                       >
-                        {editorAction.label}
+                        {action.label}
                       </Button>
                     </div>
                   </a.div>
@@ -195,21 +223,22 @@ export function UI() {
                     </div>
                     <div className="flex flex-col gap-2">
                       <div ref={setARSlot} className="contents" />
-                      <Button onClick={() => setEditMode(true)} disabled={editMode}>
-                        Share
-                      </Button>
+                      <Button onClick={() => setEditMode(true)}>Share</Button>
                     </div>
                   </a.div>
                 ),
               )}
 
-              {!isWriting && (
-                <div>
-                  <p>{foldInstruction}</p>
-                  <p>{isTouch ? 'Rotate with one finger' : 'Left click and drag to rotate'}</p>
-                  <p>{isTouch ? 'Move with two fingers' : 'Right click and drag to move'}</p>
-                  <p>{isTouch ? 'Pinch to zoom' : 'Scroll to zoom'}</p>
-                </div>
+              {controlsTransition(
+                (spring, show) =>
+                  show && (
+                    <a.div style={spring} aria-hidden={isWriting}>
+                      <p>{foldInstruction}</p>
+                      <p>{isTouch ? 'Rotate with one finger' : 'Left click and drag to rotate'}</p>
+                      <p>{isTouch ? 'Move with two fingers' : 'Right click and drag to move'}</p>
+                      <p>{isTouch ? 'Pinch to zoom' : 'Scroll to zoom'}</p>
+                    </a.div>
+                  ),
               )}
             </a.div>
           ),
