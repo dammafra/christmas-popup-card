@@ -77,14 +77,14 @@ export function UI() {
   const foldInstruction = `Double ${isTouch ? 'tap' : 'click'} to ${open ? 'fold' : 'unfold'}`
 
   const showStartAction = phase === DirectionPhase.DEDICATION
-  const showSkipAction = phase >= DirectionPhase.OPENING && phase < DirectionPhase.END
+  // const showSkipAction = phase >= DirectionPhase.OPENING && phase < DirectionPhase.END
   const showMainMenu = phase === DirectionPhase.END
 
   const startActionTransition = useTransition(showStartAction, {
     ...fadeTransition,
     delay: showStartAction ? 1000 : 0,
   })
-  const skipActionTransition = useTransition(showSkipAction, fadeTransition)
+  // const skipActionTransition = useTransition(showSkipAction, fadeTransition)
   const mainMenuTransition = useTransition(showMainMenu, fadeTransition)
   const controlsTransition = useTransition(!isWriting, fadeTransition)
 
@@ -150,7 +150,7 @@ export function UI() {
           ),
       )}
 
-      {skipActionTransition(
+      {/* {skipActionTransition(
         (spring, show) =>
           show && (
             <Button
@@ -162,7 +162,7 @@ export function UI() {
               Skip
             </Button>
           ),
-      )}
+      )} */}
 
       {mainMenuTransition(
         (spring, show) =>
