@@ -4,9 +4,10 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef, useState, type JSX } from 'react'
 import { AnimationClip, FrontSide, LoopOnce, Mesh, MeshStandardMaterial, Object3D } from 'three'
 
-import { DirectionPhase, useDirection, useEditor } from '@stores'
+import { DirectionPhase, EditorPhase, useDirection, useEditor } from '@stores'
 import { cardModelURL } from '@utils'
 
+import { CardFoldTarget } from './CardFoldTarget'
 import { Dedication } from './Dedication'
 import { DedicationEditor } from './DedicationEditor'
 import { Glow } from './Glow'
@@ -53,7 +54,11 @@ export function PopupCard(props: JSX.IntrinsicElements['group']) {
   const setPhase = useDirection(s => s.setPhase)
   const openTrigger = useDirection(s => s.open)
   const editMode = useEditor(s => s.enabled)
-
+  const editorPhase = useEditor(s => s.phase)
+  const directionPhase = useDirection(s => s.phase)
+  const canFold = editMode
+    ? editorPhase >= EditorPhase.PREVIEW
+    : directionPhase === DirectionPhase.END
   const capabilities = useThree(s => s.gl.capabilities)
   const { scene, animations } = useGLTF(cardModelURL)
   const { actions } = useAnimations<AnimationClip>(animations, scene)
@@ -129,6 +134,7 @@ export function PopupCard(props: JSX.IntrinsicElements['group']) {
   return (
     <>
       <primitive object={scene} {...props} dispose={null} />
+      {canFold && <CardFoldTarget card={scene} />}
 
       <group ref={coverRef}>
         {editMode ? <DedicationEditor /> : <Dedication />}
