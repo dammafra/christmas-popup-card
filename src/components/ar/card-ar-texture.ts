@@ -2,11 +2,11 @@ import { Euler, Vector3 } from 'three'
 
 import { cardTextLayout, layoutVaraText, type ReceivedCardText } from '@utils'
 
-// UV corners of the broad faces of coverFront in tree-popup-card-compressed.glb.
-// USD uses an upward V axis, but both source images are drawn top-to-bottom.
+import coverAtlas from './tree-cover-atlas.json'
+
 const coverWidth = 3.6623433
 const coverHalfDepth = 2.5693183
-const coverRightU = 0.6930348
+const coverRightU = 1419.335 / 1420
 const hingeV = 0.5060691
 const outerV = { dedication: 1, message: 0.0121381 }
 
@@ -20,7 +20,8 @@ function paintStrokes(
   const rotation = new Euler(...layout.rotation)
   const origin = new Vector3(...layout.position)
   const point = new Vector3()
-  const uScale = (width * coverRightU) / (2 * coverHalfDepth)
+  const faceWidth = width * coverRightU
+  const uScale = faceWidth / (2 * coverHalfDepth)
   const vScale = (height * (hingeV - outerV[page])) / coverWidth
 
   ctx.save()
@@ -28,7 +29,7 @@ function paintStrokes(
   ctx.rect(
     0,
     height * Math.min(hingeV, outerV[page]),
-    width * coverRightU,
+    faceWidth,
     height * Math.abs(hingeV - outerV[page]),
   )
   ctx.clip()
@@ -51,10 +52,8 @@ function paintStrokes(
   ctx.restore()
 }
 
-export async function makeCardTexture(
+export async function makeCoverTexture(
   source: CanvasImageSource,
-  width: number,
-  height: number,
   card: ReceivedCardText,
   signal: AbortSignal,
 ) {
@@ -67,12 +66,13 @@ export async function makeCardTexture(
   signal.throwIfAborted()
 
   const canvas = document.createElement('canvas')
+  const { x, y, width, height } = coverAtlas
   canvas.width = width
   canvas.height = height
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('Unable to paint the card texture')
 
-  ctx.drawImage(source, 0, 0)
+  ctx.drawImage(source, x, y, width, height, 0, 0, width, height)
   paintStrokes(ctx, dedication, 'dedication')
   paintStrokes(ctx, message, 'message')
   return canvas

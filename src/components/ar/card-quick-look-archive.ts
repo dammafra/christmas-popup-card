@@ -8,29 +8,34 @@ import {
 
 export type ArchiveRequest =
   | { type: 'read'; archive: ArrayBuffer }
-  | { type: 'pack'; cover: ArrayBuffer }
+  | { type: 'pack'; cover: ArrayBuffer; layer: ArrayBuffer }
 
-const coverTexture = 'textures/cover_Front.jpg'
+const atlasTexture = 'textures/card_atlas.jpg'
 const archiveWorker = self as unknown as Pick<Worker, 'onmessage' | 'postMessage'>
 let files: Unzipped | undefined
 
 archiveWorker.onmessage = ({ data }: MessageEvent<ArchiveRequest>) => {
   if (data.type === 'read') {
     files = unzipSync(new Uint8Array(data.archive))
-    const cover = files[coverTexture]
-    if (!cover) throw new Error('Missing cover texture')
+    const atlas = files[atlasTexture]
+    if (!atlas) throw new Error('Missing card atlas')
 
-    const buffer = new Uint8Array(cover).buffer
+    const buffer = new Uint8Array(atlas).buffer
     archiveWorker.postMessage(buffer, [buffer])
     return
   }
 
   if (!files) throw new Error('Missing Quick Look archive')
-  files[coverTexture] = new Uint8Array(data.cover)
+  // USDZ opens the first layer as the default. This layer overrides the front material.
+  const personalizedFiles = {
+    'personalized.usdc': new Uint8Array(data.layer),
+    ...files,
+    'textures/card_front.jpg': new Uint8Array(data.cover),
+  }
 
   const archive: Zippable = {}
   let offset = 0
-  for (const [name, content] of Object.entries(files)) {
+  for (const [name, content] of Object.entries(personalizedFiles)) {
     const header = 30 + strToU8(name).length
     // Each USDZ entry begins on a 64-byte boundary. The extra field has a 4-byte header.
     const padding = (64 - ((offset + header + 4) % 64)) % 64

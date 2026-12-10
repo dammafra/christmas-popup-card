@@ -5,6 +5,7 @@ Run from the repository root with Blender 5.1 and Apple's USD tools on PATH:
 """
 
 import ast
+import json
 import re
 import shutil
 import subprocess
@@ -17,6 +18,8 @@ from mathutils import Vector
 
 SOURCE = Path('public/models/tree-popup-card-compressed.glb').resolve()
 DESTINATION = Path('public/models/tree-popup-card.usdz').resolve()
+COVER_LAYER = Path('src/components/ar/card-cover.usdc').resolve()
+COVER_ATLAS = Path('src/components/ar/tree-cover-atlas.json').resolve()
 FPS = 24
 FIRST_FRAME = 1
 LAST_FRAME = 61
@@ -26,6 +29,15 @@ OPEN_END = HOLD_FRAMES + CLIP_FRAMES
 CLOSE_START = OPEN_END + 12
 CLOSE_END = CLOSE_START + CLIP_FRAMES
 CARD_PATH = '/ChristmasCard/Scenes/Scene/Content'
+SCENE_METADATA = f'''    defaultPrim = "ChristmasCard"
+    startTimeCode = 0
+    endTimeCode = {CLOSE_END}
+    timeCodesPerSecond = {FPS}
+    framesPerSecond = {FPS}
+    metersPerUnit = 1
+    upAxis = "Y"
+    autoPlay = false
+    playbackMode = "none"'''
 
 
 def export_animation(output):
@@ -64,17 +76,21 @@ def export_animation(output):
     scene.unit_settings.system = 'METRIC'
     scene.unit_settings.scale_length = 1
 
+    jpeg_images = {}
     for material in bpy.data.materials:
         if not material.node_tree:
             continue
         for node in material.node_tree.nodes:
-            if node.type == 'TEX_IMAGE' and node.image and node.image.file_format != 'JPEG':
+            if node.type == 'TEX_IMAGE' and node.image:
                 image = node.image
-                converted = str(output / f'{image.name}.jpg')
-                image.file_format = 'JPEG'
-                image.save(filepath=converted, quality=92)
-                node.image = bpy.data.images.load(converted, check_existing=True)
-                node.image.colorspace_settings.name = image.colorspace_settings.name
+                if image not in jpeg_images:
+                    converted = str(output / f'{image.name}.jpg')
+                    image.file_format = 'JPEG'
+                    image.save(filepath=converted, quality=90)
+                    jpeg = bpy.data.images.load(converted, check_existing=True)
+                    jpeg.colorspace_settings.name = image.colorspace_settings.name
+                    jpeg_images[image] = jpeg
+                node.image = jpeg_images[image]
             if node.type == 'BSDF_PRINCIPLED' and material.name.startswith('tree'):
                 node.inputs['Emission Color'].default_value = (1, 0.68, 0, 1)
                 node.inputs['Emission Strength'].default_value = 1
@@ -255,24 +271,73 @@ def tap_behavior(name, targets, start):
 }}'''
 
 
-def add_front_material(stage, work):
-    # Both covers share the same UV layout. Give the front cover its own texture
-    # so replacing that JPEG cannot repeat the text on the back of the card.
+def add_front_material(stage):
     material = re.search(
         r'(?m)^( +)def Material "coverBack"\n.*?^\1\}\n', stage, re.DOTALL
     )
     if material is None:
         raise ValueError('Missing cover material')
     front = material[0].replace('coverBack', 'coverFront')
-    front = front.replace('cover_Diffuse.jpg', 'cover_Front.jpg')
-    textures = work / 'textures'
-    shutil.copyfile(textures / 'cover_Diffuse.jpg', textures / 'cover_Front.jpg')
     return stage[:material.end()] + '\n' + front + stage[material.end():]
+
+
+def export_cover_layer(work):
+    crop = json.loads(COVER_ATLAS.read_text())
+    width, height = crop['width'], crop['height']
+    sx, sy = crop['atlasWidth'] / width, crop['atlasHeight'] / height
+    tx = -crop['x'] / width
+    ty = (crop['y'] + height - crop['atlasHeight']) / height
+    material = f'{CARD_PATH}/Model/_materials/coverFront'
+    source = work / 'personalized.usda'
+    source.write_text(f'''#usda 1.0
+(
+{SCENE_METADATA}
+    subLayers = [@./tree-popup-card.usdc@]
+)
+
+over "ChristmasCard"
+{{
+    over "Scenes"
+    {{
+        over "Scene"
+        {{
+            over "Content"
+            {{
+                over "Model"
+                {{
+                    over "_materials"
+                    {{
+                        over "coverFront"
+                        {{
+                            over "Image_Texture"
+                            {{
+                                asset inputs:file = @./textures/card_front.jpg@
+                                float2 inputs:st.connect = <{material}/coverUV.outputs:result>
+                            }}
+
+                            def Shader "coverUV"
+                            {{
+                                uniform token info:id = "UsdTransform2d"
+                                float2 inputs:in.connect = <{material}/uvmap.outputs:result>
+                                float2 inputs:scale = ({sx}, {sy})
+                                float2 inputs:translation = ({tx}, {ty})
+                                float2 outputs:result
+                            }}
+                        }}
+                    }}
+                }}
+            }}
+        }}
+    }}
+}}
+''')
+    subprocess.run(['usdcat', source, '-o', work / 'personalized.usdc'], check=True)
+    shutil.copyfile(work / 'personalized.usdc', COVER_LAYER)
 
 
 def build_package(work):
     animation = work / 'card-animation.usda'
-    card = add_front_material(split_cover(animation.read_text()), work)
+    card = add_front_material(split_cover(animation.read_text()))
     animation.write_text(add_input_targets(TRANSFORM_SAMPLES.sub(animate_card, card)))
     exterior, interior = [], []
     for name, path in mesh_paths(card):
@@ -284,15 +349,7 @@ def build_package(work):
     ))
     scene = f'''#usda 1.0
 (
-    defaultPrim = "ChristmasCard"
-    startTimeCode = 0
-    endTimeCode = {CLOSE_END}
-    timeCodesPerSecond = {FPS}
-    framesPerSecond = {FPS}
-    metersPerUnit = 1
-    upAxis = "Y"
-    autoPlay = false
-    playbackMode = "none"
+{SCENE_METADATA}
 )
 
 def Xform "ChristmasCard"
@@ -342,6 +399,7 @@ def Xform "ChristmasCard"
     subprocess.run(['usdchecker', '--arkit', '--strict', 'tree-popup-card.usdz'], cwd=work, check=True)
     DESTINATION.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(work / 'tree-popup-card.usdz', DESTINATION)
+    export_cover_layer(work)
 
 
 if __name__ == '__main__':

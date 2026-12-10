@@ -23,7 +23,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 import { cardModelURL, createCardInteriorVisibility, type ReceivedCardText } from '@utils'
 
-import { makeCardTexture } from './card-ar-texture'
+import { makeCoverTexture } from './card-ar-texture'
+import coverAtlas from './tree-cover-atlas.json'
 
 export type CardARStage = 'placing' | 'placed'
 
@@ -39,12 +40,15 @@ async function personalizeCover(model: Group, cardText: ReceivedCardText, signal
   if (!(image instanceof ImageBitmap) && !(image instanceof HTMLImageElement)) {
     throw new Error('Unsupported cover texture')
   }
-  const canvas = await makeCardTexture(image, image.width, image.height, cardText, signal)
-
-  const material = cover.material.clone()
+  const canvas = await makeCoverTexture(image, cardText, signal)
+  const { atlasWidth, atlasHeight, x, y, width, height } = coverAtlas
   const map = originalMap.clone()
   map.source = new Source(canvas)
+  map.repeat.set(atlasWidth / width, atlasHeight / height)
+  map.offset.set(-x / width, -y / height)
   map.needsUpdate = true
+
+  const material = cover.material.clone()
   material.map = map
   cover.material = material
   return material
