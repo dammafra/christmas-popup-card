@@ -82,7 +82,7 @@ export function UI() {
 
   const startActionTransition = useTransition(showStartAction, {
     ...fadeTransition,
-    delay: showStartAction ? 1000 : 0,
+    delay: showStartAction ? 3000 : 0,
   })
   // const skipActionTransition = useTransition(showSkipAction, fadeTransition)
   const mainMenuTransition = useTransition(showMainMenu, fadeTransition)
@@ -139,14 +139,20 @@ export function UI() {
       {startActionTransition(
         (spring, show) =>
           show && (
-            <Button
-              className="absolute! bottom-4 left-1/2 w-26 -translate-x-1/2 text-2xl"
-              style={spring}
+            <a.button
+              type="button"
+              className="group pointer-events-auto absolute inset-0 flex cursor-pointer items-end justify-center px-4 pb-6 focus-visible:outline-none"
+              style={{
+                ...spring,
+                visibility: spring.opacity.to(opacity => (opacity > 0 ? 'visible' : 'hidden')),
+              }}
               inert={!showStartAction}
               onClick={() => setPhase(DirectionPhase.OPENING)}
             >
-              Unfold
-            </Button>
+              <span className="rounded-sm px-2 text-2xl text-shadow-md group-focus-visible:outline-2 group-focus-visible:outline-offset-4 motion-safe:animate-pulse">
+                {isTouch ? 'Tap to continue' : 'Click to continue'}
+              </span>
+            </a.button>
           ),
       )}
 

@@ -4,7 +4,7 @@ import { NoToneMapping, PCFShadowMap, ReinhardToneMapping } from 'three'
 
 import { Canvas, Helpers } from '@components/helpers'
 import { PopupCard } from '@components/popup-card'
-import { UI } from '@components/ui'
+import { UI, Vignette } from '@components/ui'
 
 import { CameraRig } from './CameraRig'
 import { Environment } from './Environment'
@@ -38,6 +38,7 @@ export function Experience() {
         <Helpers gizmoRenderPriority={tier >= 2 ? 3 : 1} />
         {tier >= 2 && <PostProcessing />}
       </Canvas>
+      <Vignette />
       <UI />
     </>
   )

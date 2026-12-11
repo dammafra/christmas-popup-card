@@ -1,0 +1,31 @@
+@property --vignette-radius {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@layer components {
+  .scene-vignette {
+    --vignette-radius: var(--vignette-target-radius);
+    background:
+      radial-gradient(
+        circle,
+        transparent var(--vignette-radius),
+        black calc(var(--vignette-radius) + var(--vignette-feather))
+      ),
+      radial-gradient(
+        ellipse farthest-corner,
+        transparent 9%,
+        rgb(0 0 0 / 8%) 31%,
+        rgb(0 0 0 / 27%) 52%,
+        rgb(0 0 0 / 57%) 73%,
+        black 95%
+      );
+  }
+
+  @starting-style {
+    .scene-vignette:not([data-stage='open']) {
+      --vignette-radius: calc(-1 * var(--vignette-feather));
+    }
+  }
+}
