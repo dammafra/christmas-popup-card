@@ -12,10 +12,30 @@ const orbitRampDuration = 0.6
 
 export class OverviewCameraControls extends CameraControlsImpl {
   offsetAzimuth(angle: number) {
-    // Shift both angles so the orbit adds to manual input without changing its damping.
+    // Keep the manual rotation target and damping while adding the automatic orbit.
     this._spherical.theta += angle
     this._sphericalEnd.theta += angle
     this._needsUpdate = true
+  }
+
+  trackDestination() {
+    const spherical = this._sphericalEnd.clone()
+    const target = this._targetEnd.clone()
+    let zoom = this._zoomEnd
+
+    return {
+      hasChanged: () =>
+        this._sphericalEnd.radius !== spherical.radius ||
+        this._sphericalEnd.phi !== spherical.phi ||
+        this._sphericalEnd.theta !== spherical.theta ||
+        !target.equals(this._targetEnd) ||
+        zoom !== this._zoomEnd,
+      sync: () => {
+        spherical.copy(this._sphericalEnd)
+        target.copy(this._targetEnd)
+        zoom = this._zoomEnd
+      },
+    }
   }
 }
 
@@ -37,32 +57,47 @@ export function createOverviewMotion(
   let returnFrom: (CameraView & { zoom: number }) | undefined
   let elapsed = orbitStartTime
   let resumeAt = performance.now() + idleDelayMs
+  let pointerDown = false
   let dragging = false
   let orbitProgress = 0
+  const destination = controls.trackDestination()
 
   const postpone = () => {
     resumeAt = performance.now() + idleDelayMs
     elapsed = 0
     returnFrom = undefined
   }
-  const startDrag = () => {
-    dragging = true
+  const startControl = () => {
+    pointerDown = true
+    // Pressing a pointer can change the pending target before any drag occurs.
+    destination.sync()
+  }
+  const move = () => {
+    if (!destination.hasChanged()) return
+
+    destination.sync()
+    dragging = pointerDown
     postpone()
   }
-  const endDrag = () => {
+  const endControl = () => {
+    pointerDown = false
+    if (dragging) postpone()
     dragging = false
-    postpone()
   }
 
-  controls.addEventListener('controlstart', startDrag)
-  controls.addEventListener('controlend', endDrag)
-  controls.addEventListener('control', postpone)
+  controls.addEventListener('controlstart', startControl)
+  controls.addEventListener('controlend', endControl)
+  controls.addEventListener('control', move)
 
   return {
     update(delta: number) {
       const idle = !dragging && performance.now() >= resumeAt
       const step = Math.min(delta, 0.05)
-      if (idle && elapsed < returnDuration) {
+      if (idle && elapsed < orbitStartTime) {
+        const returning = elapsed < returnDuration
+        elapsed += step
+        if (!returning) return
+
         returnFrom ??= {
           target: controls.getTarget(new Vector3(), false).toArray(),
           spherical: [
@@ -74,15 +109,10 @@ export function createOverviewMotion(
           ],
           zoom: controls.camera.zoom,
         }
-        elapsed += step
         const progress = MathUtils.smootherstep(elapsed, 0, returnDuration)
         controls.lerp(returnFrom, home, progress)
         controls.zoomTo(MathUtils.lerp(returnFrom.zoom, 1, progress))
-        return
-      }
-
-      if (idle && elapsed < orbitStartTime) {
-        elapsed += step
+        destination.sync()
         return
       }
 
@@ -95,12 +125,13 @@ export function createOverviewMotion(
       if (orbitProgress > 0) {
         const speed = orbitSpeed * MathUtils.smoothstep(orbitProgress, 0, 1)
         controls.offsetAzimuth(speed * step)
+        destination.sync()
       }
     },
     dispose() {
-      controls.removeEventListener('controlstart', startDrag)
-      controls.removeEventListener('controlend', endDrag)
-      controls.removeEventListener('control', postpone)
+      controls.removeEventListener('controlstart', startControl)
+      controls.removeEventListener('controlend', endControl)
+      controls.removeEventListener('control', move)
     },
   }
 }

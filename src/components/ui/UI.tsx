@@ -217,15 +217,15 @@ export function UI() {
                         <a
                           className="pointer-events-auto cursor-pointer underline hover:bg-white/20"
                           target="_blank"
-                          href="https://dammafra.dev"
+                          href="https://linktr.ee/dammafra"
                         >
                           dammafra
                         </a>
                       </p>
-                      <Button href="https://www.buymeacoffee.com/dammafra" target="_blank">
+                      {/* <Button href="https://www.buymeacoffee.com/dammafra" target="_blank">
                         <img src="./bmc.png" alt="" className="h-6" />
                         Buy me a coffee
-                      </Button>
+                      </Button> */}
                     </div>
                     <div className="flex flex-col gap-2">
                       <div ref={setARSlot} className="contents" />
