@@ -1,15 +1,23 @@
-import { CameraControls, type CameraControlsImpl } from '@react-three/drei'
-import { useThree } from '@react-three/fiber'
+import { CameraControls } from '@react-three/drei'
+import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Box3, MathUtils, Vector3 } from 'three'
 
 import { useDebug } from '@hooks'
 import { DirectionPhase, EditorPhase, useDirection, useEditor } from '@stores'
 
+import {
+  createOverviewMotion,
+  OverviewCameraControls,
+  overviewAzimuth,
+  overviewPolar,
+} from './overview-camera'
+
 export function CameraRig() {
   const debug = useDebug()
   const debugRef = useRef(debug)
-  const controlsRef = useRef<CameraControlsImpl>(null)
+  const controlsRef = useRef<OverviewCameraControls>(null)
+  const overviewMotion = useRef<ReturnType<typeof createOverviewMotion> | null>(null)
   const viewport = useThree(s => s.viewport)
 
   const phase = useDirection(s => s.phase)
@@ -23,6 +31,8 @@ export function CameraRig() {
   useLayoutEffect(() => {
     debugRef.current = debug
   }, [debug])
+
+  useFrame((_, delta) => overviewMotion.current?.update(delta), -2)
 
   useEffect(() => {
     const controls = controlsRef.current
@@ -75,19 +85,22 @@ export function CameraRig() {
         controls.dollyTo(4, true)
       })
     } else {
+      const distance = portrait ? 10 : 8
+      const targetY = portrait ? 0.5 : 1
       setOpen(true)
       controls.smoothTime = 1
-      controls.dollyTo(portrait ? 10 : 8, true)
-      controls.moveTo(0, portrait ? 0.5 : 1, 0, true)
-      controls.rotatePolarTo(MathUtils.degToRad(60), true)
+      controls.dollyTo(distance, true)
+      controls.moveTo(0, targetY, 0, true)
+      controls.zoomTo(1, true)
 
-      controls.rotateAzimuthTo(MathUtils.degToRad(20), true).then(() => {
+      controls.rotateTo(overviewAzimuth, overviewPolar, true).then(() => {
         if (cancelled) return
 
         controls.smoothTime = 0.25
         controls.minDistance = 2
         controls.maxDistance = 15
         controls.setBoundary(new Box3(new Vector3(-3, 0, -3), new Vector3(3, 1, 0)))
+        overviewMotion.current = createOverviewMotion(controls, distance, targetY)
         controls.enabled = true
       })
     }
@@ -95,12 +108,15 @@ export function CameraRig() {
     return () => {
       cancelled = true
       clearTimeout(timeout)
+      overviewMotion.current?.dispose()
+      overviewMotion.current = null
     }
   }, [activePhase, editMode, viewport, setOpen, setPhase])
 
   return (
     <CameraControls
       ref={controlsRef}
+      impl={OverviewCameraControls}
       makeDefault
       enabled={debug}
       maxPolarAngle={MathUtils.degToRad(90)}
