@@ -45,6 +45,42 @@ SCENE_METADATA = f'''    defaultPrim = "ChristmasCard"
     playbackMode = "none"'''
 
 
+def flatten_vertex_colors():
+    """Quick Look ignores vertex colors: give each flat-colored face a material of its own color."""
+    flat = {}
+    for mesh in {obj.data for obj in bpy.data.objects if obj.type == 'MESH'}:
+        colors = mesh.color_attributes.active_color
+        if colors is None:
+            continue
+        for polygon in mesh.polygons:
+            source = mesh.materials[polygon.material_index]
+            base = next(
+                node for node in source.node_tree.nodes if node.type == 'BSDF_PRINCIPLED'
+            ).inputs['Base Color']
+            if not base.links or base.links[0].from_node.type != 'VERTEX_COLOR':
+                continue
+            face = {tuple(round(c, 4) for c in colors.data[i].color[:3]) for i in polygon.loop_indices}
+            if len(face) != 1:
+                raise ValueError(f'{mesh.name} has a face with more than one vertex color')
+            key = (source.name, face.pop())
+            if key not in flat:
+                material = source.copy()
+                material.name = f'{source.name} {len(flat)}'
+                tree = material.node_tree
+                bsdf = next(node for node in tree.nodes if node.type == 'BSDF_PRINCIPLED')
+                tree.links.remove(bsdf.inputs['Base Color'].links[0])
+                bsdf.inputs['Base Color'].default_value = (*key[1], 1)
+                flat[key] = material
+            if flat[key].name not in mesh.materials:
+                mesh.materials.append(flat[key])
+            polygon.material_index = mesh.materials.find(flat[key].name)
+        # The USD export binds a single-material mesh to its first slot, so drop the replaced ones.
+        used = {polygon.material_index for polygon in mesh.polygons}
+        for index in reversed(range(len(mesh.materials))):
+            if index not in used:
+                mesh.materials.pop(index=index)
+
+
 def export_animation(output, source):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(source), import_scene_extras=False)
@@ -99,6 +135,7 @@ def export_animation(output, source):
             if node.type == 'BSDF_PRINCIPLED' and material.name.startswith('tree'):
                 node.inputs['Emission Color'].default_value = (1, 0.68, 0, 1)
                 node.inputs['Emission Strength'].default_value = 1
+    flatten_vertex_colors()
 
     bpy.ops.wm.usd_export(
         filepath=str(output / 'card-animation.usda'),
