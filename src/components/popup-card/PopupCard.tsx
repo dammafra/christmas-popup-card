@@ -5,13 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimationClip, FrontSide, LoopOnce, Mesh, MeshStandardMaterial, Object3D } from 'three'
 
 import { DirectionPhase, EditorPhase, useDirection, useEditor } from '@stores'
-import {
-  cardProfiles,
-  createCardInteriorVisibility,
-  receivedCardVariant,
-  type CardLight,
-  type CardVariant,
-} from '@utils'
+import { cardProfile, createCardInteriorVisibility, type CardLight } from '@utils'
 
 import { CardFoldTarget } from './CardFoldTarget'
 import { Dedication } from './Dedication'
@@ -64,11 +58,7 @@ function updateLights(materials: ReadonlySet<MeshStandardMaterial>, intensity: n
 }
 
 export function PopupCard() {
-  const variant = useEditor(s => s.card)
-  return <AnimatedPopupCard key={variant} variant={variant} />
-}
-
-function AnimatedPopupCard({ variant }: { variant: CardVariant }) {
+  const setPhase = useDirection(s => s.setPhase)
   const editMode = useEditor(s => s.enabled)
   const editorPhase = useEditor(s => s.phase)
   const directionPhase = useDirection(s => s.phase)
@@ -77,8 +67,7 @@ function AnimatedPopupCard({ variant }: { variant: CardVariant }) {
     : directionPhase === DirectionPhase.END
   const gl = useThree(s => s.gl)
   const get = useThree(s => s.get)
-  const profile = cardProfiles[variant]
-  const { scene: asset, animations } = useGLTF(profile.url)
+  const { scene: asset, animations } = useGLTF(cardProfile.model)
   const { scene, setInteriorVisible } = useMemo(() => {
     const scene = asset.clone()
     // Capture the model's branches before prepareCard attaches the cover text.
@@ -95,16 +84,15 @@ function AnimatedPopupCard({ variant }: { variant: CardVariant }) {
   const [lightsOn, setLightsOn] = useState(false)
 
   useEffect(() => {
-    const direction = useDirection.getState()
-    if (direction.phase === DirectionPhase.LOADING) direction.setPhase(DirectionPhase.DEDICATION)
-  }, [])
+    setPhase(DirectionPhase.DEDICATION)
+  }, [setPhase])
 
   useEffect(() => {
     lights.current = prepareCard(
       scene,
       coverRef.current,
       gl.capabilities.getMaxAnisotropy(),
-      profile.lights,
+      cardProfile.lights,
     )
 
     // Warm-up render with the interior shown: compiles its shaders and uploads its textures now, not on first open.
@@ -118,7 +106,7 @@ function AnimatedPopupCard({ variant }: { variant: CardVariant }) {
 
     bounceAction.current.setLoop(LoopOnce, 1)
     bounceAction.current.clampWhenFinished = true
-  }, [gl, get, scene, setInteriorVisible, profile])
+  }, [gl, get, scene, setInteriorVisible])
 
   useEffect(() => {
     const open = openAction.current
@@ -191,9 +179,9 @@ function AnimatedPopupCard({ variant }: { variant: CardVariant }) {
         <MessageEditor />
       </group>
 
-      <Glow show={lightsOn} {...profile.glow} />
+      <Glow show={lightsOn} {...cardProfile.glow} />
     </>
   )
 }
 
-useGLTF.preload(cardProfiles[receivedCardVariant].url)
+useGLTF.preload(cardProfile.model)

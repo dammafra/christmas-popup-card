@@ -1,6 +1,11 @@
 import type { Mesh, MeshStandardMaterial } from 'three'
 
-import { cardModelURL, sleighModelURL } from './card-assets'
+import {
+  cardModelURL,
+  quickLookTemplateURL,
+  sleighModelURL,
+  sleighQuickLookURL,
+} from './card-assets'
 
 export type CardLight = {
   matches: (mesh: Mesh, material: MeshStandardMaterial) => boolean
@@ -10,7 +15,8 @@ export type CardLight = {
 }
 
 type CardProfile = {
-  url: string
+  model: string
+  quickLook: string
   fileName: string
   glow: { color: string; opacity: number }
   environment: {
@@ -22,9 +28,10 @@ type CardProfile = {
   lights: readonly CardLight[]
 }
 
-export const cardProfiles = {
+const cardProfiles = {
   tree: {
-    url: cardModelURL,
+    model: cardModelURL,
+    quickLook: quickLookTemplateURL,
     fileName: 'tree-popup-card',
     glow: { color: '#e17100', opacity: 0.8 },
     environment: {
@@ -43,7 +50,8 @@ export const cardProfiles = {
     ],
   },
   sleigh: {
-    url: sleighModelURL,
+    model: sleighModelURL,
+    quickLook: sleighQuickLookURL,
     fileName: 'santa-sleigh',
     glow: { color: '#4389e0', opacity: 0.8 },
     environment: {
@@ -73,7 +81,7 @@ export const cardProfiles = {
 } satisfies Record<string, CardProfile>
 
 export type CardVariant = keyof typeof cardProfiles
-export const cardVariants = Object.keys(cardProfiles) as CardVariant[]
 
-// shortcut: the sleigh stays hidden until card selection is rebuilt, so every link opens the tree.
-export const receivedCardVariant: CardVariant = 'tree'
+// shortcut: the sleigh stays hidden until a way to pick the card is designed, so every link opens the tree.
+export const cardVariant: CardVariant = 'tree'
+export const cardProfile: CardProfile = cardProfiles[cardVariant]

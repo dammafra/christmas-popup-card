@@ -1,7 +1,5 @@
 import { create } from 'zustand'
 
-import { receivedCardVariant, type CardVariant } from '../utils/card-variant'
-
 function sanitize(string: string) {
   return string
     .replace(/[àáèéìíòóùú]/gi, char => char.normalize('NFD')[0] + "'")
@@ -28,8 +26,6 @@ type EditorStore = {
   phase: EditorPhase
   setPhase: (phase: EditorPhase) => void
 
-  card: CardVariant
-
   dedication: string
   setDedication: (dedication: string) => void
 
@@ -52,8 +48,6 @@ export const useEditor = create<EditorStore>()(set => ({
 
   phase: EditorPhase.DEDICATION,
   setPhase: phase => set({ phase }),
-
-  card: receivedCardVariant,
 
   dedication: '',
   setDedication: dedication => set({ dedication: sanitize(dedication) }),

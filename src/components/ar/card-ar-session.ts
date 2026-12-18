@@ -21,35 +21,19 @@ import {
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
-import {
-  cardProfiles,
-  createCardInteriorVisibility,
-  type CardVariant,
-  type ReceivedCardText,
-} from '@utils'
+import { cardProfile, createCardInteriorVisibility, type ReceivedCardText } from '@utils'
 
-import { coverAtlases, makeCoverTexture } from './card-ar-texture'
+import { cardCover, makeCoverTexture } from './card-ar-texture'
 
 export type CardARStage = 'placing' | 'placed'
 
-async function personalizeCover(
-  model: Group,
-  variant: CardVariant,
-  cardText: ReceivedCardText,
-  signal: AbortSignal,
-) {
-  const cover = model.getObjectByName('coverFront')
+async function personalizeCover(model: Group, cardText: ReceivedCardText, signal: AbortSignal) {
   const faces = new Map<Mesh, MeshStandardMaterial>()
-  cover?.traverse(object => {
+  model.getObjectByName('coverFront')?.traverse(object => {
     if (!(object instanceof Mesh) || !(object.material instanceof MeshStandardMaterial)) return
-    const material = object.material
-    const printedFace =
-      variant === 'tree'
-        ? object === cover
-        : material.name === 'Printed outer cover' || material.name === 'Printed periwinkle endpaper'
-    if (printedFace) faces.set(object, material)
+    if (cardCover.materials.includes(object.material.name)) faces.set(object, object.material)
   })
-  if (faces.size !== (variant === 'tree' ? 1 : 2)) throw new Error('Missing printed cover faces')
+  if (faces.size !== cardCover.materials.length) throw new Error('Missing printed cover faces')
 
   const originalMap = faces.values().next().value?.map
   if (!originalMap) throw new Error('Missing cover texture')
@@ -58,8 +42,8 @@ async function personalizeCover(
   if (!(image instanceof ImageBitmap) && !(image instanceof HTMLImageElement)) {
     throw new Error('Unsupported cover texture')
   }
-  const canvas = await makeCoverTexture(image, variant, cardText, signal)
-  const { atlasWidth, atlasHeight, x, y, width, height } = coverAtlases[variant]
+  const canvas = await makeCoverTexture(image, cardText, signal)
+  const { atlasWidth, atlasHeight, x, y, width, height } = cardCover.atlas
   const map = originalMap.clone()
   map.source = new Source(canvas)
   map.repeat.set(atlasWidth / width, atlasHeight / height)
@@ -81,12 +65,11 @@ export interface PreparedCardAR {
 }
 
 export async function prepareCardAR(
-  variant: CardVariant,
   cardText: ReceivedCardText,
   signal: AbortSignal,
 ): Promise<PreparedCardAR> {
   signal.throwIfAborted()
-  const { scene: model, animations } = await new GLTFLoader().loadAsync(cardProfiles[variant].url)
+  const { scene: model, animations } = await new GLTFLoader().loadAsync(cardProfile.model)
   const geometries = new Set<Mesh['geometry']>()
   const materials = new Set<Material>()
   model.traverse(object => {
@@ -95,9 +78,10 @@ export async function prepareCardAR(
     const entries = Array.isArray(object.material) ? object.material : [object.material]
     for (const material of entries) {
       materials.add(material)
-      if (variant === 'tree' && material instanceof MeshStandardMaterial && material.emissiveMap) {
-        material.emissive.set('gold')
-      }
+      // AR has no animated glow: keep only each light's tint.
+      if (!(material instanceof MeshStandardMaterial)) continue
+      const tint = cardProfile.lights.find(light => light.matches(object, material))?.color
+      if (tint) material.emissive.set(tint)
     }
   })
 
@@ -120,7 +104,7 @@ export async function prepareCardAR(
 
   try {
     signal.throwIfAborted()
-    for (const material of await personalizeCover(model, variant, cardText, signal)) {
+    for (const material of await personalizeCover(model, cardText, signal)) {
       materials.add(material)
     }
 

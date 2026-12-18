@@ -1,19 +1,16 @@
-import {
-  quickLookTemplateURL,
-  sleighQuickLookURL,
-  type CardVariant,
-  type ReceivedCardText,
-} from '@utils'
+import { cardProfile, cardVariant, type CardVariant, type ReceivedCardText } from '@utils'
 
 import treeCoverLayer from './card-cover.usdc?url&inline'
 import type { ArchiveRequest } from './card-quick-look-archive'
 import { makeCoverTexture } from './card-ar-texture'
 import sleighCoverLayer from './sleigh-cover.usdc?url&inline'
 
+// The cover layer that retargets the front cover, and the atlas path inside each USDZ.
 const templates = {
-  tree: { url: quickLookTemplateURL, layer: treeCoverLayer, atlas: 'textures/card_atlas.jpg' },
-  sleigh: { url: sleighQuickLookURL, layer: sleighCoverLayer, atlas: 'textures/sleigh_atlas.jpg' },
-} satisfies Record<CardVariant, { url: string; layer: string; atlas: string }>
+  tree: { layer: treeCoverLayer, atlas: 'textures/card_atlas.jpg' },
+  sleigh: { layer: sleighCoverLayer, atlas: 'textures/sleigh_atlas.jpg' },
+} satisfies Record<CardVariant, { layer: string; atlas: string }>
+const template = templates[cardVariant]
 
 function loadAtlas(url: string) {
   return new Promise<HTMLImageElement>((resolve, reject) => {
@@ -44,14 +41,9 @@ function requestArchive(worker: Worker, request: ArchiveRequest, signal: AbortSi
   })
 }
 
-export async function makePersonalizedUSDZ(
-  variant: CardVariant,
-  card: ReceivedCardText,
-  signal: AbortSignal,
-) {
-  const template = templates[variant]
+export async function makePersonalizedUSDZ(card: ReceivedCardText, signal: AbortSignal) {
   const [response, layerResponse] = await Promise.all([
-    fetch(template.url, { signal }),
+    fetch(cardProfile.quickLook, { signal }),
     fetch(template.layer, { signal }),
   ])
   if (!response.ok || !layerResponse.ok) throw new Error('Unable to load the Quick Look card')
@@ -73,7 +65,7 @@ export async function makePersonalizedUSDZ(
 
     try {
       const image = await loadAtlas(imageURL)
-      canvas = await makeCoverTexture(image, variant, card, signal)
+      canvas = await makeCoverTexture(image, card, signal)
     } finally {
       URL.revokeObjectURL(imageURL)
     }
