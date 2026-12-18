@@ -1,23 +1,20 @@
+import { cardQuery } from './card-text'
+
 const cache = new Map<string, string>()
 
 export function generateURL(dedication: string, message: string, debug?: boolean) {
-  const query = btoa(
-    JSON.stringify({
-      dedication: encodeURIComponent(dedication),
-      message: encodeURIComponent(message),
-    }),
-  )
-
-  const originalURL = `${location.protocol}//${location.host}?${query}`
+  const originalURL = `${location.protocol}//${location.host}?${cardQuery({ dedication, message })}`
 
   if (debug) return originalURL
-  if (cache.has(originalURL)) return cache.get(originalURL)
+  const cached = cache.get(originalURL)
+  if (cached) return cached
 
   const options = {
     method: 'POST',
     headers: {
       accept: 'application/json',
       'content-type': 'application/json',
+      // shortcut: public key lets anyone create links on dammafra.short.gy, move it to a server function if abused
       Authorization: 'pk_ZdHFlp5JbkSMUG1Q',
     },
     body: JSON.stringify({
@@ -30,10 +27,11 @@ export function generateURL(dedication: string, message: string, debug?: boolean
   }
 
   return fetch('https://api.short.io/links/public', options)
-    .then(res => res.json())
-    .then(res => {
-      cache.set(originalURL, res.secureShortURL)
-      return res.secureShortURL
+    .then(res => (res.ok ? res.json() : Promise.reject(new Error(`short.io ${res.status}`))))
+    .then(({ secureShortURL }) => {
+      if (!secureShortURL) throw new Error('short.io returned no link')
+      cache.set(originalURL, secureShortURL)
+      return secureShortURL as string
     })
     .catch(err => {
       console.error(err)

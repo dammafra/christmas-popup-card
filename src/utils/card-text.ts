@@ -36,10 +36,34 @@ function decodeText(value: unknown) {
   }
 }
 
-const received = safeDecode<Partial<Record<keyof ReceivedCardText, unknown>> | null>(
-  location.search.slice(1),
-  null,
-)
+export function cardQuery({ dedication, message }: ReceivedCardText) {
+  return btoa(
+    JSON.stringify({
+      dedication: encodeURIComponent(dedication),
+      message: encodeURIComponent(message),
+    }),
+  )
+}
+
+function readCardQuery(search: string) {
+  // Apps like Facebook append their own parameters (&fbclid=…) after the card data.
+  return safeDecode<Partial<Record<keyof ReceivedCardText, unknown>> | null>(
+    search.slice(1).split('&')[0],
+    null,
+  )
+}
+
+if (import.meta.env.DEV) {
+  const sample = { dedication: "Papa' & co", message: '100% joy\n+/=?' }
+  const decoded = readCardQuery(`?${cardQuery(sample)}&fbclid=x`)
+  console.assert(
+    decodeText(decoded?.dedication) === sample.dedication &&
+      decodeText(decoded?.message) === sample.message,
+    'Card link round trip failed',
+  )
+}
+
+const received = readCardQuery(location.search)
 
 export const currentCardText: ReceivedCardText = {
   dedication:

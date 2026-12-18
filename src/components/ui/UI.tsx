@@ -92,10 +92,10 @@ export function UI() {
     const url = await generateURL(dedication, message, debug)
     const toShare = { text: url }
 
-    navigator.clipboard.writeText(url)
+    navigator.clipboard.writeText(url).catch(console.error)
 
     if (navigator.canShare?.(toShare)) {
-      await navigator.share(toShare)
+      await navigator.share(toShare).catch(console.error)
     }
   }
 

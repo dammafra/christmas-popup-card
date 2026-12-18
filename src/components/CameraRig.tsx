@@ -18,7 +18,7 @@ export function CameraRig() {
   const debugRef = useRef(debug)
   const controlsRef = useRef<OverviewCameraControls>(null)
   const overviewMotion = useRef<ReturnType<typeof createOverviewMotion> | null>(null)
-  const viewport = useThree(s => s.viewport)
+  const portrait = useThree(s => s.viewport.aspect < 1)
 
   const phase = useDirection(s => s.phase)
   const setPhase = useDirection(s => s.setPhase)
@@ -51,7 +51,6 @@ export function CameraRig() {
 
     let cancelled = false
     let timeout: number | undefined
-    const portrait = viewport.aspect < 1
 
     controls.smoothTime = editMode ? 1 : 2
     controls.minDistance = Number.EPSILON
@@ -111,7 +110,7 @@ export function CameraRig() {
       overviewMotion.current?.dispose()
       overviewMotion.current = null
     }
-  }, [activePhase, editMode, viewport, setOpen, setPhase])
+  }, [activePhase, editMode, portrait, setOpen, setPhase])
 
   return (
     <CameraControls

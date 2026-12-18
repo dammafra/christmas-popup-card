@@ -27,7 +27,7 @@ export function CoverDedication() {
         center
         animate={false}
       >
-        {`Holyday
+        {`Holiday
           Wishes`}
       </HandwrittenText>
       <mesh scale={0.25} position={[-0.36, -0.09, 0]} rotation-z={MathUtils.degToRad(-45)}>
