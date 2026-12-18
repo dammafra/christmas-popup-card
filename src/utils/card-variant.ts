@@ -7,7 +7,7 @@ import {
   sleighQuickLookURL,
 } from './card-assets'
 
-export type CardLight = {
+type CardLight = {
   matches: (mesh: Mesh, material: MeshStandardMaterial) => boolean
   color?: string
   toneMapped?: boolean
