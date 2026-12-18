@@ -59,7 +59,8 @@ export function PopupCard(props: JSX.IntrinsicElements['group']) {
   const canFold = editMode
     ? editorPhase >= EditorPhase.PREVIEW
     : directionPhase === DirectionPhase.END
-  const capabilities = useThree(s => s.gl.capabilities)
+  const gl = useThree(s => s.gl)
+  const get = useThree(s => s.get)
   const { scene: asset, animations } = useGLTF(cardModelURL)
   const { scene, setInteriorVisible } = useMemo(() => {
     const scene = asset.clone()
@@ -85,15 +86,21 @@ export function PopupCard(props: JSX.IntrinsicElements['group']) {
     emissiveMaterialsRef.current = prepareCard(
       scene,
       coverRef.current,
-      capabilities.getMaxAnisotropy(),
+      gl.capabilities.getMaxAnisotropy(),
     )
+
+    // Warm-up render with the interior shown: compiles its shaders and uploads its textures now, not on first open.
+    const { scene: root, camera } = get()
+    setInteriorVisible(true)
+    gl.render(root, camera)
+    setInteriorVisible(false)
 
     openAction.current.setLoop(LoopOnce, 1)
     openAction.current.clampWhenFinished = true
 
     bounceAction.current.setLoop(LoopOnce, 1)
     bounceAction.current.clampWhenFinished = true
-  }, [capabilities, scene])
+  }, [gl, get, scene, setInteriorVisible])
 
   useEffect(() => {
     const open = openAction.current
