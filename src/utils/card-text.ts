@@ -66,7 +66,7 @@ if (import.meta.env.DEV) {
   )
 }
 
-export const receivedCardQuery = readCardQuery(location.search)
+const receivedCardQuery = readCardQuery(location.search)
 
 export const currentCardText: ReceivedCardText = {
   dedication:

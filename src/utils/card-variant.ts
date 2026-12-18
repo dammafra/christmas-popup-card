@@ -1,7 +1,6 @@
 import type { Mesh, MeshStandardMaterial } from 'three'
 
 import { cardModelURL, sleighModelURL } from './card-assets'
-import { receivedCardQuery } from './card-text'
 
 export type CardLight = {
   matches: (mesh: Mesh, material: MeshStandardMaterial) => boolean
@@ -76,7 +75,5 @@ export const cardProfiles = {
 export type CardVariant = keyof typeof cardProfiles
 export const cardVariants = Object.keys(cardProfiles) as CardVariant[]
 
-// Links shared before card variants existed carry no `card` field: they were all trees.
-const receivedCard = receivedCardQuery?.card
-export const receivedCardVariant: CardVariant =
-  cardVariants.find(variant => variant === receivedCard) ?? 'tree'
+// shortcut: the sleigh stays hidden until card selection is rebuilt, so every link opens the tree.
+export const receivedCardVariant: CardVariant = 'tree'
