@@ -2,9 +2,10 @@ import { a, useTransition } from '@react-spring/web'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
-import type { ReceivedCardText } from '@utils'
+import { usePrepared } from '@hooks'
+import { currentCardText } from '@utils'
 
-import type { CardARStage, PreparedCardAR, renderCardAR } from '../ar/card-ar-session'
+import type { CardARStage } from '../ar/card-ar-session'
 import { Button } from './Button'
 import { fadeTransition } from './fade-transition'
 
@@ -33,60 +34,35 @@ function endRun(run: ARRun) {
   return run.ending
 }
 
-export function AndroidCardAR({
-  cardText,
-  target,
-}: {
-  cardText: ReceivedCardText
-  target: HTMLElement | null
-}) {
-  const [prepared, setPrepared] = useState<{ card: PreparedCardAR; render: typeof renderCardAR }>()
+async function prepareWebXR(signal: AbortSignal) {
+  if (!(await navigator.xr?.isSessionSupported('immersive-ar'))) return
+  const { prepareCardAR, renderCardAR } = await import('../ar/card-ar-session')
+  return { card: await prepareCardAR(currentCardText, signal), render: renderCardAR }
+}
+
+const preventSelect = (event: Event) => event.preventDefault()
+
+export function AndroidCardAR() {
   const [stage, setStage] = useState<'loading' | CardARStage>()
   const overlay = useRef<HTMLDivElement>(null)
   const activeRun = useRef<ARRun>(null)
+  const [prepared, setPrepared] = usePrepared(prepareWebXR, ({ card }) => {
+    const run = activeRun.current
+    activeRun.current = null
+    if (!run) return card.dispose()
+    void endRun(run)
+      .catch(() => undefined)
+      .finally(card.dispose)
+  })
   const launchTransition = useTransition(Boolean(prepared), fadeTransition)
   const statusTransition = useTransition(stage ? [stage] : [], fadeTransition)
   const exitTransition = useTransition(Boolean(stage), fadeTransition)
 
   useEffect(() => {
-    const controller = new AbortController()
-    const { signal } = controller
-    let asset: PreparedCardAR | undefined
-
-    async function prepare() {
-      if (!(await navigator.xr?.isSessionSupported('immersive-ar')) || signal.aborted) return
-      const { prepareCardAR, renderCardAR } = await import('../ar/card-ar-session')
-      const card = await prepareCardAR(cardText, signal)
-      if (signal.aborted) {
-        card.dispose()
-        return
-      }
-      asset = card
-      setPrepared({ card, render: renderCardAR })
-    }
-
-    void prepare().catch(error => {
-      if (!signal.aborted) console.error('Unable to prepare WebXR', error)
-    })
-
     const root = overlay.current
-    const preventSelect = (event: Event) => event.preventDefault()
     root?.addEventListener('beforexrselect', preventSelect)
-
-    return () => {
-      controller.abort()
-      root?.removeEventListener('beforexrselect', preventSelect)
-      const run = activeRun.current
-      activeRun.current = null
-      if (run) {
-        void endRun(run)
-          .catch(() => undefined)
-          .finally(() => asset?.dispose())
-      } else {
-        asset?.dispose()
-      }
-    }
-  }, [cardText])
+    return () => root?.removeEventListener('beforexrselect', preventSelect)
+  }, [])
 
   function finishRun(run: ARRun) {
     if (activeRun.current !== run) return
@@ -150,23 +126,14 @@ export function AndroidCardAR({
 
   return (
     <>
-      {target &&
-        createPortal(
-          launchTransition(
-            (spring, ready) =>
-              ready && (
-                <Button
-                  onClick={startAR}
-                  disabled={Boolean(stage)}
-                  inert={!prepared}
-                  style={spring}
-                >
-                  AR
-                </Button>
-              ),
+      {launchTransition(
+        (spring, ready) =>
+          ready && (
+            <Button onClick={startAR} disabled={Boolean(stage)} inert={!prepared} style={spring}>
+              AR
+            </Button>
           ),
-          target,
-        )}
+      )}
       {createPortal(
         <div
           ref={overlay}

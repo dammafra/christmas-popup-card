@@ -1,8 +1,7 @@
 import { useTransition } from '@react-spring/web'
-import { useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
 
-import { quickLookTemplateURL, type ReceivedCardText } from '@utils'
+import { usePrepared } from '@hooks'
+import { currentCardText, quickLookTemplateURL } from '@utils'
 
 import { Button } from './Button'
 import { fadeTransition } from './fade-transition'
@@ -11,55 +10,27 @@ import { fadeTransition } from './fade-transition'
 const transparentThumbnail =
   'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
 
-export function QuickLookCardAR({
-  cardText,
-  target,
-}: {
-  cardText: ReceivedCardText
-  target: HTMLElement | null
-}) {
-  const { dedication, message } = cardText
-  const [personalHref, setPersonalHref] = useState<string>()
-  const transition = useTransition(personalHref ? [personalHref] : [], fadeTransition)
+async function prepareUSDZ(signal: AbortSignal) {
+  const { makePersonalizedUSDZ } = await import('../ar/card-quick-look')
+  const blob = await makePersonalizedUSDZ(quickLookTemplateURL, currentCardText, signal)
+  return URL.createObjectURL(blob)
+}
 
-  useEffect(() => {
-    const controller = new AbortController()
-    let objectURL: string | undefined
-    void import('../ar/card-quick-look')
-      .then(({ makePersonalizedUSDZ }) =>
-        makePersonalizedUSDZ(quickLookTemplateURL, { dedication, message }, controller.signal),
-      )
-      .then(blob => {
-        if (controller.signal.aborted) return
-        objectURL = URL.createObjectURL(blob)
-        setPersonalHref(objectURL)
-      })
-      .catch(error => {
-        if (!controller.signal.aborted) console.error('Unable to prepare Quick Look', error)
-      })
+export function QuickLookCardAR() {
+  const [href] = usePrepared(prepareUSDZ, URL.revokeObjectURL)
+  const transition = useTransition(href ? [href] : [], fadeTransition)
 
-    return () => {
-      controller.abort()
-      if (objectURL) URL.revokeObjectURL(objectURL)
-    }
-  }, [dedication, message])
-
-  if (!target) return null
-
-  return createPortal(
-    transition((spring, href) => (
-      <Button
-        href={href}
-        download={`tree-popup-card-${href.slice(href.lastIndexOf('/') + 1)}.usdz`}
-        rel="ar"
-        aria-label="AR"
-        className="after:content-[attr(aria-label)]"
-        inert={href !== personalHref}
-        style={spring}
-      >
-        <img src={transparentThumbnail} alt="" className="sr-only" />
-      </Button>
-    )),
-    target,
-  )
+  return transition((spring, item) => (
+    <Button
+      href={item}
+      download={`tree-popup-card-${item.slice(item.lastIndexOf('/') + 1)}.usdz`}
+      rel="ar"
+      aria-label="AR"
+      className="after:content-[attr(aria-label)]"
+      inert={item !== href}
+      style={spring}
+    >
+      <img src={transparentThumbnail} alt="" className="sr-only" />
+    </Button>
+  ))
 }
