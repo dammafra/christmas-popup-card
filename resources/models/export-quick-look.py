@@ -1,7 +1,8 @@
 """Export the interactive Quick Look asset from the web card.
 
 Run from the repository root with Blender 5.1 and Apple's USD tools on PATH:
-    blender -b --factory-startup --python-exit-code 1 -P resources/models/export-quick-look.py
+    blender -b --factory-startup --python-exit-code 1 -P resources/models/export-quick-look.py -- sleigh
+Omit the variant to export the tree.
 """
 
 import ast
@@ -9,6 +10,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from textwrap import indent
@@ -16,10 +18,13 @@ from textwrap import indent
 import bpy
 from mathutils import Vector
 
-SOURCE = Path('public/models/tree-popup-card-compressed.glb').resolve()
-DESTINATION = Path('public/models/tree-popup-card.usdz').resolve()
-COVER_LAYER = Path('src/components/ar/card-cover.usdc').resolve()
-COVER_ATLAS = Path('src/components/ar/tree-cover-atlas.json').resolve()
+VARIANTS = {
+    'tree': ('tree-popup-card-compressed', 'tree-popup-card', 'card-cover', ('coverBack',)),
+    'sleigh': (
+        'santa-sleigh', 'santa-sleigh', 'sleigh-cover',
+        ('Printed_outer_cover', 'Printed_periwinkle_endpaper'),
+    ),
+}
 FPS = 24
 FIRST_FRAME = 1
 LAST_FRAME = 61
@@ -40,9 +45,9 @@ SCENE_METADATA = f'''    defaultPrim = "ChristmasCard"
     playbackMode = "none"'''
 
 
-def export_animation(output):
+def export_animation(output, source):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.import_scene.gltf(filepath=str(SOURCE), import_scene_extras=False)
+    bpy.ops.import_scene.gltf(filepath=str(source), import_scene_extras=False)
     scene = bpy.context.scene
     scene.render.fps = FPS
     objects = list(scene.objects)
@@ -136,10 +141,12 @@ FRONT_MESH = re.compile(
     r'(?m)^( +)def Mesh "coverFront" \(\n.*?^\1\}\n',
     re.DOTALL,
 )
-PRIM_DEF = re.compile(r'^([ ]*)def (Xform|Mesh) "(\w+)"', re.MULTILINE)
+PRIM_DEF = re.compile(r'^([ ]*)def (Xform|Mesh) "([^"]+)"', re.MULTILINE)
+MATERIAL_SUBSET = re.compile(r'(?m)\n\n( +)def GeomSubset "[^"]+" \(\n.*?^\1\}', re.DOTALL)
+FACE_INDICES = re.compile(r'(?<=int\[\] indices = )\[[^\n]+\]')
 
 
-def split_cover(stage):
+def split_cover(stage, cover_materials):
     """Separate the two sides of the front cover so Quick Look can target them."""
     cover = FRONT_MESH.search(stage)
     if cover is None:
@@ -162,15 +169,15 @@ def split_cover(stage):
 
     exterior, interior = [], []
     offset = 0
-    for count in counts:
+    for face_index, count in enumerate(counts):
         # The closed cover faces upward in Blender's Z-up coordinates.
         loops = range(offset, offset + count)
         side = exterior if all(normals[loop][2] > 0.99 for loop in loops) else interior
-        side.append(loops)
+        side.append((face_index, loops))
         offset += count
 
     def cover_side(name, faces):
-        loops = [loop for face in faces for loop in face]
+        loops = [loop for _, face in faces for loop in face]
         indices = sorted({vertices[loop] for loop in loops})
         remap = {index: new_index for new_index, index in enumerate(indices)}
         used_points = [points[index] for index in indices]
@@ -179,7 +186,7 @@ def split_cover(stage):
             for limit in (min, max)
         ]
         values = (
-            [len(face) for face in faces],
+            [len(face) for _, face in faces],
             [remap[vertices[loop]] for loop in loops],
             [normals[loop] for loop in loops],
             [uv_indices[loop] for loop in loops],
@@ -189,10 +196,20 @@ def split_cover(stage):
         result = mesh
         for (attribute_name, attribute), value in zip(attributes, values, strict=True):
             result = result.replace(attribute[0], f'{attribute_name} = {value}')
-        result = result.replace(
-            'rel material:binding = </Model/_materials/coverBack>',
-            'rel material:binding = </Model/_materials/coverFront>',
-        )
+        face_indices = {previous: index for index, (previous, _) in enumerate(faces)}
+
+        def filter_subset(match):
+            indices = FACE_INDICES.search(match[0])
+            remapped = [face_indices[index] for index in ast.literal_eval(indices[0])
+                        if index in face_indices]
+            return FACE_INDICES.sub(str(remapped), match[0]) if remapped else ''
+
+        result = MATERIAL_SUBSET.sub(filter_subset, result)
+        for material in cover_materials:
+            result = result.replace(
+                f'rel material:binding = </Model/_materials/{material}>',
+                'rel material:binding = </Model/_materials/coverFront>',
+            )
         return result.replace('def Mesh "coverFront"', f'def Mesh "{name}"', 1)
 
     if not exterior or not interior:
@@ -271,18 +288,18 @@ def tap_behavior(name, targets, start):
 }}'''
 
 
-def add_front_material(stage):
+def add_front_material(stage, cover_material):
     material = re.search(
-        r'(?m)^( +)def Material "coverBack"\n.*?^\1\}\n', stage, re.DOTALL
+        rf'(?m)^( +)def Material "{cover_material}"\n.*?^\1\}}\n', stage, re.DOTALL
     )
     if material is None:
         raise ValueError('Missing cover material')
-    front = material[0].replace('coverBack', 'coverFront')
+    front = material[0].replace(cover_material, 'coverFront')
     return stage[:material.end()] + '\n' + front + stage[material.end():]
 
 
-def export_cover_layer(work):
-    crop = json.loads(COVER_ATLAS.read_text())
+def export_cover_layer(work, name, cover_atlas, cover_layer):
+    crop = json.loads(cover_atlas.read_text())
     width, height = crop['width'], crop['height']
     sx, sy = crop['atlasWidth'] / width, crop['atlasHeight'] / height
     tx = -crop['x'] / width
@@ -292,7 +309,7 @@ def export_cover_layer(work):
     source.write_text(f'''#usda 1.0
 (
 {SCENE_METADATA}
-    subLayers = [@./tree-popup-card.usdc@]
+    subLayers = [@./{name}.usdc@]
 )
 
 over "ChristmasCard"
@@ -332,16 +349,16 @@ over "ChristmasCard"
 }}
 ''')
     subprocess.run(['usdcat', source, '-o', work / 'personalized.usdc'], check=True)
-    shutil.copyfile(work / 'personalized.usdc', COVER_LAYER)
+    shutil.copyfile(work / 'personalized.usdc', cover_layer)
 
 
-def build_package(work):
+def build_package(work, name, cover_materials, destination):
     animation = work / 'card-animation.usda'
-    card = add_front_material(split_cover(animation.read_text()))
+    card = add_front_material(split_cover(animation.read_text(), cover_materials), cover_materials[0])
     animation.write_text(add_input_targets(TRANSFORM_SAMPLES.sub(animate_card, card)))
     exterior, interior = [], []
-    for name, path in mesh_paths(card):
-        (exterior if name == 'CoverExterior' else interior).append(path)
+    for mesh_name, path in mesh_paths(card):
+        (exterior if mesh_name == 'CoverExterior' else interior).append(path)
 
     behaviors = '\n\n'.join((
         tap_behavior('Unfold', exterior, HOLD_FRAMES),
@@ -391,19 +408,24 @@ def Xform "ChristmasCard"
     for texture in (work / 'textures').iterdir():
         layer = layer.replace(f'@{texture.resolve()}@', f'@textures/{texture.name}@')
     flattened.write_text(layer)
-    subprocess.run(['usdcat', 'flattened.usda', '-o', 'tree-popup-card.usdc'], cwd=work, check=True)
+    layer_name = f'{name}.usdc'
+    package_name = f'{name}.usdz'
+    subprocess.run(['usdcat', 'flattened.usda', '-o', layer_name], cwd=work, check=True)
     subprocess.run(
-        ['usdzip', '--recurse', 'tree-popup-card.usdz', 'tree-popup-card.usdc', 'textures'],
+        ['usdzip', '--recurse', package_name, layer_name, 'textures'],
         cwd=work, check=True,
     )
-    subprocess.run(['usdchecker', '--arkit', '--strict', 'tree-popup-card.usdz'], cwd=work, check=True)
-    DESTINATION.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(work / 'tree-popup-card.usdz', DESTINATION)
-    export_cover_layer(work)
+    subprocess.run(['usdchecker', '--arkit', '--strict', package_name], cwd=work, check=True)
+    shutil.copyfile(work / package_name, destination)
 
 
 if __name__ == '__main__':
+    variant = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else 'tree'
+    source, name, cover_layer, cover_materials = VARIANTS[variant]
+    models = Path('public/models').resolve()
+    ar = Path('src/components/ar').resolve()
     with TemporaryDirectory(prefix='card-quick-look-') as tmp:
         work = Path(tmp)
-        export_animation(work)
-        build_package(work)
+        export_animation(work, models / f'{source}.glb')
+        build_package(work, name, cover_materials, models / f'{name}.usdz')
+        export_cover_layer(work, name, ar / f'{variant}-cover-atlas.json', ar / f'{cover_layer}.usdc')
