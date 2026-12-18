@@ -1,4 +1,4 @@
-import { Canvas as R3FCanvas, useThree, type CanvasProps } from '@react-three/fiber'
+import { Canvas as R3FCanvas, type CanvasProps } from '@react-three/fiber'
 import { useEffect, useRef, useState } from 'react'
 
 // See:
@@ -27,21 +27,8 @@ export function Canvas({ children, ...props }: CanvasProps) {
   return (
     <div ref={containerRef} className="h-dvh w-screen overflow-hidden">
       <R3FCanvas style={{ width: size.width, height: size.height }} {...props}>
-        <InvalidateOnResize />
         {children}
       </R3FCanvas>
     </div>
   )
-}
-
-const InvalidateOnResize = () => {
-  const invalidate = useThree(s => s.invalidate)
-
-  useEffect(() => {
-    const handle = () => invalidate()
-    window.addEventListener('resize', handle)
-    return () => window.removeEventListener('resize', handle)
-  }, [invalidate])
-
-  return null
 }

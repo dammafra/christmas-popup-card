@@ -12,7 +12,6 @@ type Particle = {
   speed: number
 
   rotationX: number
-  rotationY: number
   rotationZ: number
   spinSpeedX: number
   spinSpeedZ: number
@@ -24,11 +23,9 @@ type Particle = {
   swayAmp: number
 }
 
-interface SnowProps {
-  count?: number
-}
+const count = 300
 
-export function Snow({ count = 300 }: SnowProps) {
+export function Snow() {
   const phase = useDirection(s => s.phase)
 
   const mesh = useRef<InstancedMesh>(null!)
@@ -52,7 +49,6 @@ export function Snow({ count = 300 }: SnowProps) {
         scale,
 
         rotationX: Math.random() * Math.PI * 2,
-        rotationY: Math.random() * Math.PI * 2,
         rotationZ: Math.random() * Math.PI * 2,
         spinSpeedX: (Math.random() - 0.5) * 2.5,
         spinSpeedZ: (Math.random() - 0.5) * 5,
@@ -83,10 +79,7 @@ export function Snow({ count = 300 }: SnowProps) {
 
       particle.rotationX += particle.spinSpeedX * delta
       particle.rotationZ += particle.spinSpeedZ * delta
-      particle.rotationY = Math.sin(t * particle.swayFreq)
-      dummy.rotation.set(particle.rotationX, particle.rotationY, particle.rotationZ)
-
-      // 3. Apply scale
+      dummy.rotation.set(particle.rotationX, Math.sin(t * particle.swayFreq), particle.rotationZ)
       dummy.scale.set(particle.scale, particle.scale, particle.scale)
 
       dummy.updateMatrix()

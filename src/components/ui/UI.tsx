@@ -3,19 +3,17 @@ import { useState } from 'react'
 
 import { useDebug, useIsTouch, useVisualViewport } from '@hooks'
 import { DirectionPhase, EditorPhase, useDirection, useEditor } from '@stores'
-import { generateURL } from '@utils'
+import { shareCard } from '@utils'
 
 import { Button } from './Button'
 import { CardARLink } from './CardARLink'
 import { fadeTransition } from './fade-transition'
 
 const editorButtonClassName = 'max-md:w-24 max-md:min-w-0!'
+const visibleFadeTransition = { ...fadeTransition, initial: fadeTransition.enter }
 
 function EditorInstructions({ preview }: { preview: boolean }) {
-  const transition = useTransition(preview, {
-    ...fadeTransition,
-    initial: fadeTransition.enter,
-  })
+  const transition = useTransition(preview, visibleFadeTransition)
 
   return (
     <div className="grid text-center leading-tight [grid-area:instructions]">
@@ -40,10 +38,7 @@ function EditorInstructions({ preview }: { preview: boolean }) {
 }
 
 function EditButton({ preview, onClick }: { preview: boolean; onClick: () => void }) {
-  const transition = useTransition(preview, {
-    ...fadeTransition,
-    initial: fadeTransition.enter,
-  })
+  const transition = useTransition(preview, visibleFadeTransition)
 
   return transition(
     (spring, show) =>
@@ -88,16 +83,7 @@ export function UI() {
   const mainMenuTransition = useTransition(showMainMenu, fadeTransition)
   const controlsTransition = useTransition(!isWriting, fadeTransition)
 
-  const share = async () => {
-    const url = await generateURL(dedication, message, debug)
-    const toShare = { text: url }
-
-    navigator.clipboard.writeText(url).catch(console.error)
-
-    if (navigator.canShare?.(toShare)) {
-      await navigator.share(toShare).catch(console.error)
-    }
-  }
+  const share = () => shareCard(dedication, message, debug)
 
   const editorAction = {
     [EditorPhase.DEDICATION]: {

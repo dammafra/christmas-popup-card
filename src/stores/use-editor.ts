@@ -2,16 +2,7 @@ import { create } from 'zustand'
 
 function sanitize(string: string) {
   return string
-    .replaceAll(/à|á/g, "a'")
-    .replaceAll(/è|é/g, "e'")
-    .replaceAll(/ì|í/g, "i'")
-    .replaceAll(/ò|ó/g, "o'")
-    .replaceAll(/ù|ú/g, "u'")
-    .replaceAll(/À|Á/g, "A'")
-    .replaceAll(/È|É/g, "E'")
-    .replaceAll(/Ì|Í/g, "I'")
-    .replaceAll(/Ò|Ó/g, "O'")
-    .replaceAll(/Ù|Ú/g, "U'")
+    .replace(/[àáèéìíòóùú]/gi, char => char.normalize('NFD')[0] + "'")
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .normalize('NFC')
@@ -33,13 +24,13 @@ type EditorStore = {
   setEnabled: (enabled: boolean) => void
 
   phase: EditorPhase
-  setPhase: (focus: EditorPhase) => void
+  setPhase: (phase: EditorPhase) => void
 
   dedication: string
   setDedication: (dedication: string) => void
 
   message: string
-  setMessage: (dedication: string) => void
+  setMessage: (message: string) => void
 }
 
 export const useEditor = create<EditorStore>()(set => ({
@@ -56,11 +47,11 @@ export const useEditor = create<EditorStore>()(set => ({
   },
 
   phase: EditorPhase.DEDICATION,
-  setPhase: phase => set(() => ({ phase })),
+  setPhase: phase => set({ phase }),
 
   dedication: '',
-  setDedication: dedication => set(() => ({ dedication: sanitize(dedication) })),
+  setDedication: dedication => set({ dedication: sanitize(dedication) }),
 
   message: '',
-  setMessage: message => set(() => ({ message: sanitize(message) })),
+  setMessage: message => set({ message: sanitize(message) }),
 }))

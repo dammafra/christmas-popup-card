@@ -2,7 +2,18 @@ import { cardQuery } from './card-text'
 
 const cache = new Map<string, string>()
 
-export function generateURL(dedication: string, message: string, debug?: boolean) {
+export async function shareCard(dedication: string, message: string, debug?: boolean) {
+  const url = await generateURL(dedication, message, debug)
+  const toShare = { text: url }
+
+  navigator.clipboard.writeText(url).catch(console.error)
+
+  if (navigator.canShare?.(toShare)) {
+    await navigator.share(toShare).catch(console.error)
+  }
+}
+
+function generateURL(dedication: string, message: string, debug?: boolean) {
   const originalURL = `${location.protocol}//${location.host}?${cardQuery({ dedication, message })}`
 
   if (debug) return originalURL

@@ -1,15 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useSyncExternalStore } from 'react'
+
+function subscribe(onChange: () => void) {
+  window.addEventListener('hashchange', onChange)
+  return () => window.removeEventListener('hashchange', onChange)
+}
 
 export function useDebug() {
-  const [debug, setDebug] = useState(
-    import.meta.env.MODE === 'development' || window.location.hash === '#debug',
+  return useSyncExternalStore(
+    subscribe,
+    () => import.meta.env.MODE === 'development' || window.location.hash === '#debug',
+    () => false,
   )
-
-  useEffect(() => {
-    const handler = () => setDebug(window.location.hash === '#debug')
-    window.addEventListener('hashchange', handler)
-    return () => window.removeEventListener('hashchange', handler)
-  }, [])
-
-  return debug
 }

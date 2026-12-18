@@ -29,7 +29,6 @@ export default defineConfig({
     host: true,
   },
   build: {
-    emptyOutDir: true,
     sourcemap: true,
   },
 })

@@ -20,8 +20,8 @@ type DirectionStore = {
 
 export const useDirection = create<DirectionStore>()(set => ({
   phase: DirectionPhase.LOADING,
-  setPhase: phase => set(() => ({ phase })),
+  setPhase: phase => set({ phase }),
 
   open: false,
-  setOpen: open => set(() => ({ open })),
+  setOpen: open => set({ open }),
 }))

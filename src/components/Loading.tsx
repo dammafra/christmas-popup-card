@@ -15,7 +15,7 @@ export function Loading() {
     }, 1000)
 
     return () => clearTimeout(timeout)
-  })
+  }, [phase])
 
   const transition = useTransition(phase, {
     from: { positionY: 0, opacity: 0 },
