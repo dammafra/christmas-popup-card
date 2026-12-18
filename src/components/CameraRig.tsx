@@ -1,24 +1,39 @@
-import { CameraControls } from '@react-three/drei'
-import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { CameraControls, type CameraControlsImpl } from '@react-three/drei'
+import { useThree } from '@react-three/fiber'
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from 'react'
 import { Box3, MathUtils, Vector3 } from 'three'
 
 import { useDebug } from '@hooks'
 import { DirectionPhase, EditorPhase, useDirection, useEditor } from '@stores'
 
-import {
-  createOverviewMotion,
-  OverviewCameraControls,
-  overviewAzimuth,
-  overviewPolar,
-} from './overview-camera'
+import { IdleOrbit } from './IdleOrbit'
+
+type Shot = 'dedication' | 'message' | 'overview'
+
+const directionShots: Partial<Record<DirectionPhase, Shot>> = {
+  [DirectionPhase.LOADING]: 'dedication',
+  [DirectionPhase.DEDICATION]: 'dedication',
+  [DirectionPhase.OPENING]: 'message',
+  [DirectionPhase.END]: 'overview',
+}
+
+const editorShots: Record<EditorPhase, Shot> = {
+  [EditorPhase.DEDICATION]: 'dedication',
+  [EditorPhase.MESSAGE]: 'message',
+  [EditorPhase.PREVIEW]: 'overview',
+  [EditorPhase.SHARE]: 'overview',
+}
+
+const overviewAzimuth = MathUtils.degToRad(20)
+const overviewPolar = MathUtils.degToRad(60)
+const overviewBoundary = new Box3(new Vector3(-3, 0, -3), new Vector3(3, 1, 0))
 
 export function CameraRig() {
   const debug = useDebug()
   const debugRef = useRef(debug)
-  const controlsRef = useRef<OverviewCameraControls>(null)
-  const overviewMotion = useRef<ReturnType<typeof createOverviewMotion> | null>(null)
+  const controlsRef = useRef<CameraControlsImpl>(null)
   const portrait = useThree(s => s.viewport.aspect < 1)
+  const [idleOrbit, setIdleOrbit] = useState<ComponentProps<typeof IdleOrbit> | null>(null)
 
   const phase = useDirection(s => s.phase)
   const setPhase = useDirection(s => s.setPhase)
@@ -26,28 +41,15 @@ export function CameraRig() {
 
   const editMode = useEditor(s => s.enabled)
   const editorPhase = useEditor(s => s.phase)
-  const activePhase = editMode ? editorPhase : phase
+  const shot = editMode ? editorShots[editorPhase] : directionShots[phase]
 
   useLayoutEffect(() => {
     debugRef.current = debug
   }, [debug])
 
-  useFrame((_, delta) => overviewMotion.current?.update(delta), -2)
-
   useEffect(() => {
     const controls = controlsRef.current
-    if (!controls) return
-
-    const focusDedication = editMode
-      ? activePhase === EditorPhase.DEDICATION
-      : activePhase === DirectionPhase.LOADING || activePhase === DirectionPhase.DEDICATION
-    const focusMessage = editMode
-      ? activePhase === EditorPhase.MESSAGE
-      : activePhase === DirectionPhase.OPENING
-    const showOverview = editMode
-      ? activePhase === EditorPhase.PREVIEW || activePhase === EditorPhase.SHARE
-      : activePhase === DirectionPhase.END
-    if (!focusDedication && !focusMessage && !showOverview) return
+    if (!controls || !shot) return
 
     let cancelled = false
     let timeout: number | undefined
@@ -59,13 +61,13 @@ export function CameraRig() {
     controls.enabled = debugRef.current
     controls.normalizeRotations()
 
-    if (focusDedication) {
+    if (shot === 'dedication') {
       setOpen(false)
       controls.moveTo(0, 0, 0, true)
       controls.rotatePolarTo(MathUtils.degToRad(1), true)
       controls.rotateAzimuthTo(0, true)
       controls.dollyTo(portrait ? 4.5 : 2, true)
-    } else if (focusMessage) {
+    } else if (shot === 'message') {
       timeout = window.setTimeout(() => setOpen(true), editMode ? 0 : 2500)
       controls.dollyTo(8, true)
       controls.moveTo(0, 1, 0, true)
@@ -98,27 +100,28 @@ export function CameraRig() {
         controls.smoothTime = 0.25
         controls.minDistance = 2
         controls.maxDistance = 15
-        controls.setBoundary(new Box3(new Vector3(-3, 0, -3), new Vector3(3, 1, 0)))
-        overviewMotion.current = createOverviewMotion(controls, distance, targetY)
+        controls.setBoundary(overviewBoundary)
         controls.enabled = true
+        setIdleOrbit({ target: [0, targetY, 0], distance, polar: overviewPolar })
       })
     }
 
     return () => {
       cancelled = true
       clearTimeout(timeout)
-      overviewMotion.current?.dispose()
-      overviewMotion.current = null
+      setIdleOrbit(null)
     }
-  }, [activePhase, editMode, portrait, setOpen, setPhase])
+  }, [shot, editMode, portrait, setOpen, setPhase])
 
   return (
-    <CameraControls
-      ref={controlsRef}
-      impl={OverviewCameraControls}
-      makeDefault
-      enabled={debug}
-      maxPolarAngle={MathUtils.degToRad(90)}
-    />
+    <>
+      <CameraControls
+        ref={controlsRef}
+        makeDefault
+        enabled={debug}
+        maxPolarAngle={MathUtils.degToRad(90)}
+      />
+      {idleOrbit && <IdleOrbit {...idleOrbit} />}
+    </>
   )
 }
