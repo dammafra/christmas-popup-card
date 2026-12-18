@@ -1,3 +1,4 @@
+import type { CardVariant } from './card-variant'
 import { randomOneOf } from './random'
 import { safeDecode } from './safe-decode'
 import type { VaraFontOptions } from './vara-text'
@@ -36,9 +37,10 @@ function decodeText(value: unknown) {
   }
 }
 
-export function cardQuery({ dedication, message }: ReceivedCardText) {
+export function cardQuery({ card, dedication, message }: ReceivedCardText & { card: CardVariant }) {
   return btoa(
     JSON.stringify({
+      card,
       dedication: encodeURIComponent(dedication),
       message: encodeURIComponent(message),
     }),
@@ -47,29 +49,31 @@ export function cardQuery({ dedication, message }: ReceivedCardText) {
 
 function readCardQuery(search: string) {
   // Apps like Facebook append their own parameters (&fbclid=…) after the card data.
-  return safeDecode<Partial<Record<keyof ReceivedCardText, unknown>> | null>(
+  return safeDecode<Partial<Record<keyof ReceivedCardText | 'card', unknown>> | null>(
     search.slice(1).split('&')[0],
     null,
   )
 }
 
 if (import.meta.env.DEV) {
-  const sample = { dedication: "Papa' & co", message: '100% joy\n+/=?' }
+  const sample = { card: 'sleigh', dedication: "Papa' & co", message: '100% joy\n+/=?' } as const
   const decoded = readCardQuery(`?${cardQuery(sample)}&fbclid=x`)
   console.assert(
-    decodeText(decoded?.dedication) === sample.dedication &&
+    decoded?.card === sample.card &&
+      decodeText(decoded?.dedication) === sample.dedication &&
       decodeText(decoded?.message) === sample.message,
     'Card link round trip failed',
   )
 }
 
-const received = readCardQuery(location.search)
+export const receivedCardQuery = readCardQuery(location.search)
 
 export const currentCardText: ReceivedCardText = {
   dedication:
-    decodeText(received?.dedication ?? import.meta.env.VITE_DEDICATION) || randomOneOf(DEDICATIONS),
+    decodeText(receivedCardQuery?.dedication ?? import.meta.env.VITE_DEDICATION) ||
+    randomOneOf(DEDICATIONS),
   message:
-    decodeText(received?.message ?? import.meta.env.VITE_MESSAGE) ||
+    decodeText(receivedCardQuery?.message ?? import.meta.env.VITE_MESSAGE) ||
     randomOneOf(MESSAGES) + '\n\nFrom dammafra.',
 }
 

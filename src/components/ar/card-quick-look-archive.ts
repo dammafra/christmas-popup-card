@@ -7,17 +7,16 @@ import {
 } from 'three/addons/libs/fflate.module.js'
 
 export type ArchiveRequest =
-  | { type: 'read'; archive: ArrayBuffer }
+  | { type: 'read'; archive: ArrayBuffer; atlas: string }
   | { type: 'pack'; cover: ArrayBuffer; layer: ArrayBuffer }
 
-const atlasTexture = 'textures/card_atlas.jpg'
 const archiveWorker = self as unknown as Pick<Worker, 'onmessage' | 'postMessage'>
 let files: Unzipped | undefined
 
 archiveWorker.onmessage = ({ data }: MessageEvent<ArchiveRequest>) => {
   if (data.type === 'read') {
     files = unzipSync(new Uint8Array(data.archive))
-    const atlas = files[atlasTexture]
+    const atlas = files[data.atlas]
     if (!atlas) throw new Error('Missing card atlas')
 
     const buffer = new Uint8Array(atlas).buffer

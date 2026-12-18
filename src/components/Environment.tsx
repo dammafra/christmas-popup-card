@@ -1,5 +1,6 @@
+import { a, useSpring } from '@react-spring/three'
 import { useEffect, useRef } from 'react'
-import { Vector3, type DirectionalLight } from 'three'
+import { type DirectionalLight } from 'three'
 
 import { useShadowHelper } from '@hooks'
 import { useEnvironmentControls } from '@utils'
@@ -9,6 +10,15 @@ import { Snow } from './Snow'
 export function Environment() {
   const { helpers, ambientLightIntensity, lightIntensity, lightPosition, color } =
     useEnvironmentControls()
+  const lighting = useSpring({
+    ambientLightIntensity,
+    lightIntensity,
+    color,
+    x: lightPosition[0] * 0.5,
+    y: lightPosition[1] * 0.5,
+    z: lightPosition[2] * 0.5,
+    config: { duration: 850 },
+  })
 
   const lightRef = useRef<DirectionalLight>(null)
   const helperRef = useShadowHelper(lightRef)
@@ -32,19 +42,21 @@ export function Environment() {
         opacity={0.7}
       /> */}
 
-      <directionalLight
+      <a.directionalLight
         ref={lightRef}
-        color={color}
+        color={lighting.color}
         castShadow
-        intensity={lightIntensity}
-        position={new Vector3().fromArray(lightPosition).multiplyScalar(0.5)}
+        intensity={lighting.lightIntensity}
+        position-x={lighting.x}
+        position-y={lighting.y}
+        position-z={lighting.z}
         shadow-mapSize={[1024, 1024]}
         shadow-radius={8}
         shadow-bias={0.0001}
         shadow-normalBias={0.1}
       />
 
-      <ambientLight intensity={ambientLightIntensity} />
+      <a.ambientLight intensity={lighting.ambientLightIntensity} />
       {/* <fogExp2 attach="fog" args={['black', 0.06]} /> */}
 
       <Snow />

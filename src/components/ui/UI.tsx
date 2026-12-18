@@ -62,6 +62,7 @@ export function UI() {
 
   const editMode = useEditor(s => s.enabled)
   const setEditMode = useEditor(s => s.setEnabled)
+  const card = useEditor(s => s.card)
   const editorPhase = useEditor(s => s.phase)
   const setEditorPhase = useEditor(s => s.setPhase)
 
@@ -83,7 +84,7 @@ export function UI() {
   const mainMenuTransition = useTransition(showMainMenu, fadeTransition)
   const controlsTransition = useTransition(!isWriting, fadeTransition)
 
-  const share = () => shareCard(dedication, message, debug)
+  const share = () => shareCard(card, dedication, message, debug)
 
   const editorAction = {
     [EditorPhase.DEDICATION]: {

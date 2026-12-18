@@ -1,11 +1,17 @@
 import { useSpring } from '@react-spring/three'
 import { useAnimations, useGLTF } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useMemo, useRef, useState, type JSX } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimationClip, FrontSide, LoopOnce, Mesh, MeshStandardMaterial, Object3D } from 'three'
 
 import { DirectionPhase, EditorPhase, useDirection, useEditor } from '@stores'
-import { cardModelURL, createCardInteriorVisibility } from '@utils'
+import {
+  cardProfiles,
+  createCardInteriorVisibility,
+  receivedCardVariant,
+  type CardLight,
+  type CardVariant,
+} from '@utils'
 
 import { CardFoldTarget } from './CardFoldTarget'
 import { Dedication } from './Dedication'
@@ -14,45 +20,55 @@ import { Glow } from './Glow'
 import { Message } from './Message'
 import { MessageEditor } from './MessageEditor'
 
-function prepareCard(scene: Object3D, cover: Object3D, maxAnisotropy: number) {
-  const emissiveMaterials: MeshStandardMaterial[] = []
+function prepareCard(
+  scene: Object3D,
+  cover: Object3D,
+  maxAnisotropy: number,
+  rules: readonly CardLight[],
+) {
+  const lights = rules.map(rule => ({ rule, materials: new Set<MeshStandardMaterial>() }))
 
   scene.traverse(obj => {
+    if (obj.name === 'coverFront') obj.add(cover)
     if (!(obj instanceof Mesh)) return
 
     obj.castShadow = true
     obj.receiveShadow = true
 
-    if (obj.name === 'coverFront') obj.add(cover)
+    const materials = Array.isArray(obj.material) ? obj.material : [obj.material]
+    for (const material of materials) {
+      if (!(material instanceof MeshStandardMaterial)) continue
 
-    const material = obj.material
-    if (!(material instanceof MeshStandardMaterial)) return
+      material.side = FrontSide
+      if (material.map) {
+        material.map.anisotropy = maxAnisotropy
+        material.map.needsUpdate = true
+      }
 
-    material.side = FrontSide
-    if (material.map) {
-      material.map.anisotropy = maxAnisotropy
-      material.map.needsUpdate = true
-    }
+      const light = lights.find(({ rule }) => rule.matches(obj, material))
+      if (!light) continue
 
-    if (obj.name.includes('tree')) {
-      material.toneMapped = false
-      material.emissive.set('gold')
-      emissiveMaterials.push(material)
+      const { rule } = light
+      if (rule.color !== undefined) material.emissive.set(rule.color)
+      if (rule.toneMapped !== undefined) material.toneMapped = rule.toneMapped
+      material.emissiveIntensity = rule.intensity(0, 0, false)
+      light.materials.add(material)
     }
   })
 
-  return emissiveMaterials
+  return lights
 }
 
-function updateTreeGlow(materials: MeshStandardMaterial[], intensity: number) {
-  for (const material of materials) {
-    material.emissiveIntensity = intensity
-  }
+function updateLights(materials: ReadonlySet<MeshStandardMaterial>, intensity: number) {
+  for (const material of materials) material.emissiveIntensity = intensity
 }
 
-export function PopupCard(props: JSX.IntrinsicElements['group']) {
-  const setPhase = useDirection(s => s.setPhase)
-  const openTrigger = useDirection(s => s.open)
+export function PopupCard() {
+  const variant = useEditor(s => s.card)
+  return <AnimatedPopupCard key={variant} variant={variant} />
+}
+
+function AnimatedPopupCard({ variant }: { variant: CardVariant }) {
   const editMode = useEditor(s => s.enabled)
   const editorPhase = useEditor(s => s.phase)
   const directionPhase = useDirection(s => s.phase)
@@ -61,7 +77,8 @@ export function PopupCard(props: JSX.IntrinsicElements['group']) {
     : directionPhase === DirectionPhase.END
   const gl = useThree(s => s.gl)
   const get = useThree(s => s.get)
-  const { scene: asset, animations } = useGLTF(cardModelURL)
+  const profile = cardProfiles[variant]
+  const { scene: asset, animations } = useGLTF(profile.url)
   const { scene, setInteriorVisible } = useMemo(() => {
     const scene = asset.clone()
     // Capture the model's branches before prepareCard attaches the cover text.
@@ -72,21 +89,22 @@ export function PopupCard(props: JSX.IntrinsicElements['group']) {
   const animationTimeScale = 1.5
   const openAction = useRef(actions.open!)
   const bounceAction = useRef(actions.bounce!)
-  const bounceStarted = useRef(false)
 
   const coverRef = useRef<Object3D>(null!)
-  const emissiveMaterialsRef = useRef<MeshStandardMaterial[]>([])
-  const [glow, setGlow] = useState(false)
+  const lights = useRef<ReturnType<typeof prepareCard>>([])
+  const [lightsOn, setLightsOn] = useState(false)
 
   useEffect(() => {
-    setPhase(DirectionPhase.DEDICATION)
-  }, [setPhase])
+    const direction = useDirection.getState()
+    if (direction.phase === DirectionPhase.LOADING) direction.setPhase(DirectionPhase.DEDICATION)
+  }, [])
 
   useEffect(() => {
-    emissiveMaterialsRef.current = prepareCard(
+    lights.current = prepareCard(
       scene,
       coverRef.current,
       gl.capabilities.getMaxAnisotropy(),
+      profile.lights,
     )
 
     // Warm-up render with the interior shown: compiles its shaders and uploads its textures now, not on first open.
@@ -100,53 +118,70 @@ export function PopupCard(props: JSX.IntrinsicElements['group']) {
 
     bounceAction.current.setLoop(LoopOnce, 1)
     bounceAction.current.clampWhenFinished = true
-  }, [gl, get, scene, setInteriorVisible])
+  }, [gl, get, scene, setInteriorVisible, profile])
 
   useEffect(() => {
     const open = openAction.current
     const bounce = bounceAction.current
     const duration = open.getClip().duration
-    const lastTime = Math.max(0, Math.min(open.time, duration))
-
-    open.reset()
-    bounce.stop()
-    bounceStarted.current = false
-
-    open.timeScale = openTrigger ? animationTimeScale : -animationTimeScale
-    open.time = lastTime
-    open.play()
-
-    if (!openTrigger) return
-
     const fadeTime = 0.25
-    const delay = Math.max(0, ((duration - fadeTime - lastTime) / animationTimeScale) * 1000)
-    const timeout = window.setTimeout(() => {
-      bounce.reset()
-      bounce.play()
-      open.crossFadeTo(bounce, fadeTime, false)
-      bounceStarted.current = true
-    }, delay)
+    let timeout: number | undefined
+    let target: boolean | undefined
 
-    return () => clearTimeout(timeout)
-  }, [openTrigger])
+    function synchronize() {
+      const isOpen = useDirection.getState().open
+      if (isOpen === target) return
+      target = isOpen
 
-  const { emissiveIntensity } = useSpring({
-    from: { emissiveIntensity: 0 },
-    to: { emissiveIntensity: glow ? 5 : 0 },
-    config: { duration: glow ? 2000 : 500 }, // speed of blink
-    loop: { reverse: true },
+      const lastTime = Math.max(0, Math.min(open.time, duration))
+      clearTimeout(timeout)
+      open.reset()
+      bounce.stop()
+      open.timeScale = isOpen ? animationTimeScale : -animationTimeScale
+      open.time = lastTime
+      open.play()
+
+      if (!isOpen) {
+        setLightsOn(false)
+        return
+      }
+
+      const delay = Math.max(0, ((duration - fadeTime - lastTime) / animationTimeScale) * 1000)
+      timeout = window.setTimeout(() => {
+        bounce.reset()
+        bounce.play()
+        open.crossFadeTo(bounce, fadeTime, false)
+        setLightsOn(true)
+      }, delay)
+    }
+
+    const unsubscribeDirection = useDirection.subscribe(synchronize)
+    synchronize()
+
+    return () => {
+      unsubscribeDirection()
+      clearTimeout(timeout)
+    }
+  }, [])
+
+  const { lightLevel } = useSpring({
+    from: { lightLevel: 0 },
+    to: { lightLevel: lightsOn ? 1 : 0 },
+    config: { duration: lightsOn ? 2000 : 500 },
+    loop: lightsOn ? { reverse: true } : false,
   })
 
-  useFrame(() => {
-    setInteriorVisible(openTrigger || openAction.current.time > 0)
-    if (glow !== bounceStarted.current) setGlow(bounceStarted.current)
-
-    updateTreeGlow(emissiveMaterialsRef.current, emissiveIntensity.get())
+  useFrame(({ clock }) => {
+    setInteriorVisible(useDirection.getState().open || openAction.current.time > 0)
+    const level = lightLevel.get()
+    for (const { rule, materials } of lights.current) {
+      updateLights(materials, rule.intensity(clock.elapsedTime, level, lightsOn))
+    }
   })
 
   return (
     <>
-      <primitive object={scene} {...props} dispose={null} />
+      <primitive object={scene} dispose={null} />
       {canFold && <CardFoldTarget card={scene} />}
 
       <group ref={coverRef}>
@@ -156,9 +191,9 @@ export function PopupCard(props: JSX.IntrinsicElements['group']) {
         <MessageEditor />
       </group>
 
-      <Glow show={glow} />
+      <Glow show={lightsOn} {...profile.glow} />
     </>
   )
 }
 
-useGLTF.preload(cardModelURL)
+useGLTF.preload(cardProfiles[receivedCardVariant].url)

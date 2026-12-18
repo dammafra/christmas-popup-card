@@ -1,7 +1,7 @@
 import { useTransition } from '@react-spring/web'
 
 import { usePrepared } from '@hooks'
-import { currentCardText, quickLookTemplateURL } from '@utils'
+import { cardProfiles, currentCardText, receivedCardVariant } from '@utils'
 
 import { Button } from './Button'
 import { fadeTransition } from './fade-transition'
@@ -12,7 +12,7 @@ const transparentThumbnail =
 
 async function prepareUSDZ(signal: AbortSignal) {
   const { makePersonalizedUSDZ } = await import('../ar/card-quick-look')
-  const blob = await makePersonalizedUSDZ(quickLookTemplateURL, currentCardText, signal)
+  const blob = await makePersonalizedUSDZ(receivedCardVariant, currentCardText, signal)
   return URL.createObjectURL(blob)
 }
 
@@ -23,7 +23,7 @@ export function QuickLookCardAR() {
   return transition((spring, item) => (
     <Button
       href={item}
-      download={`tree-popup-card-${item.slice(item.lastIndexOf('/') + 1)}.usdz`}
+      download={`${cardProfiles[receivedCardVariant].fileName}-${item.slice(item.lastIndexOf('/') + 1)}.usdz`}
       rel="ar"
       aria-label="AR"
       className="after:content-[attr(aria-label)]"

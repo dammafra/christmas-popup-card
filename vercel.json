@@ -3,6 +3,10 @@
     {
       "source": "/models/tree-popup-card.usdz",
       "headers": [{ "key": "Content-Type", "value": "model/vnd.usdz+zip" }]
+    },
+    {
+      "source": "/models/santa-sleigh.usdz",
+      "headers": [{ "key": "Content-Type", "value": "model/vnd.usdz+zip" }]
     }
   ]
 }

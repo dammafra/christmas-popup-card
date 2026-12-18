@@ -1,9 +1,15 @@
 import { cardQuery } from './card-text'
+import type { CardVariant } from './card-variant'
 
 const cache = new Map<string, string>()
 
-export async function shareCard(dedication: string, message: string, debug?: boolean) {
-  const url = await generateURL(dedication, message, debug)
+export async function shareCard(
+  card: CardVariant,
+  dedication: string,
+  message: string,
+  debug?: boolean,
+) {
+  const url = await generateURL(card, dedication, message, debug)
   const toShare = { text: url }
 
   navigator.clipboard.writeText(url).catch(console.error)
@@ -13,8 +19,8 @@ export async function shareCard(dedication: string, message: string, debug?: boo
   }
 }
 
-function generateURL(dedication: string, message: string, debug?: boolean) {
-  const originalURL = `${location.protocol}//${location.host}?${cardQuery({ dedication, message })}`
+function generateURL(card: CardVariant, dedication: string, message: string, debug?: boolean) {
+  const originalURL = `${location.protocol}//${location.host}?${cardQuery({ card, dedication, message })}`
 
   if (debug) return originalURL
   const cached = cache.get(originalURL)

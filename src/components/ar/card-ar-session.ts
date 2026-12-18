@@ -21,37 +21,57 @@ import {
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
-import { cardModelURL, createCardInteriorVisibility, type ReceivedCardText } from '@utils'
+import {
+  cardProfiles,
+  createCardInteriorVisibility,
+  type CardVariant,
+  type ReceivedCardText,
+} from '@utils'
 
-import { makeCoverTexture } from './card-ar-texture'
-import coverAtlas from './tree-cover-atlas.json'
+import { coverAtlases, makeCoverTexture } from './card-ar-texture'
 
 export type CardARStage = 'placing' | 'placed'
 
-async function personalizeCover(model: Group, cardText: ReceivedCardText, signal: AbortSignal) {
+async function personalizeCover(
+  model: Group,
+  variant: CardVariant,
+  cardText: ReceivedCardText,
+  signal: AbortSignal,
+) {
   const cover = model.getObjectByName('coverFront')
-  if (!(cover instanceof Mesh) || !(cover.material instanceof MeshStandardMaterial)) {
-    throw new Error('Missing cover mesh')
-  }
-  const originalMap = cover.material.map
+  const faces = new Map<Mesh, MeshStandardMaterial>()
+  cover?.traverse(object => {
+    if (!(object instanceof Mesh) || !(object.material instanceof MeshStandardMaterial)) return
+    const material = object.material
+    const printedFace =
+      variant === 'tree'
+        ? object === cover
+        : material.name === 'Printed outer cover' || material.name === 'Printed periwinkle endpaper'
+    if (printedFace) faces.set(object, material)
+  })
+  if (faces.size !== (variant === 'tree' ? 1 : 2)) throw new Error('Missing printed cover faces')
+
+  const originalMap = faces.values().next().value?.map
   if (!originalMap) throw new Error('Missing cover texture')
 
   const { image } = originalMap
   if (!(image instanceof ImageBitmap) && !(image instanceof HTMLImageElement)) {
     throw new Error('Unsupported cover texture')
   }
-  const canvas = await makeCoverTexture(image, cardText, signal)
-  const { atlasWidth, atlasHeight, x, y, width, height } = coverAtlas
+  const canvas = await makeCoverTexture(image, variant, cardText, signal)
+  const { atlasWidth, atlasHeight, x, y, width, height } = coverAtlases[variant]
   const map = originalMap.clone()
   map.source = new Source(canvas)
   map.repeat.set(atlasWidth / width, atlasHeight / height)
   map.offset.set(-x / width, -y / height)
   map.needsUpdate = true
 
-  const material = cover.material.clone()
-  material.map = map
-  cover.material = material
-  return material
+  return Array.from(faces, ([face, originalMaterial]) => {
+    const material = originalMaterial.clone()
+    material.map = map
+    face.material = material
+    return material
+  })
 }
 
 export interface PreparedCardAR {
@@ -61,11 +81,12 @@ export interface PreparedCardAR {
 }
 
 export async function prepareCardAR(
+  variant: CardVariant,
   cardText: ReceivedCardText,
   signal: AbortSignal,
 ): Promise<PreparedCardAR> {
   signal.throwIfAborted()
-  const { scene: model, animations } = await new GLTFLoader().loadAsync(cardModelURL)
+  const { scene: model, animations } = await new GLTFLoader().loadAsync(cardProfiles[variant].url)
   const geometries = new Set<Mesh['geometry']>()
   const materials = new Set<Material>()
   model.traverse(object => {
@@ -74,7 +95,7 @@ export async function prepareCardAR(
     const entries = Array.isArray(object.material) ? object.material : [object.material]
     for (const material of entries) {
       materials.add(material)
-      if (material instanceof MeshStandardMaterial && material.emissiveMap) {
+      if (variant === 'tree' && material instanceof MeshStandardMaterial && material.emissiveMap) {
         material.emissive.set('gold')
       }
     }
@@ -99,7 +120,9 @@ export async function prepareCardAR(
 
   try {
     signal.throwIfAborted()
-    materials.add(await personalizeCover(model, cardText, signal))
+    for (const material of await personalizeCover(model, variant, cardText, signal)) {
+      materials.add(material)
+    }
 
     const clip = animations.find(animation => animation.name === 'open')
     if (!clip) throw new Error('The card has no opening animation')

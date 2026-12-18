@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { usePrepared } from '@hooks'
-import { currentCardText } from '@utils'
+import { currentCardText, receivedCardVariant } from '@utils'
 
 import type { CardARStage } from '../ar/card-ar-session'
 import { Button } from './Button'
@@ -37,7 +37,10 @@ function endRun(run: ARRun) {
 async function prepareWebXR(signal: AbortSignal) {
   if (!(await navigator.xr?.isSessionSupported('immersive-ar'))) return
   const { prepareCardAR, renderCardAR } = await import('../ar/card-ar-session')
-  return { card: await prepareCardAR(currentCardText, signal), render: renderCardAR }
+  return {
+    card: await prepareCardAR(receivedCardVariant, currentCardText, signal),
+    render: renderCardAR,
+  }
 }
 
 const preventSelect = (event: Event) => event.preventDefault()

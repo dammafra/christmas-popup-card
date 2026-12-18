@@ -1,6 +1,10 @@
+import { useEffect } from 'react'
 import { useControls } from 'leva'
 
 import { useDebug } from '@hooks'
+import { useEditor } from '@stores'
+
+import { cardProfiles } from './card-variant'
 
 export function useHelpersControls() {
   const debug = useDebug()
@@ -18,33 +22,39 @@ export function useHelpersControls() {
 }
 
 export function useEnvironmentControls() {
-  return useControls(
+  const card = useEditor(s => s.card)
+  const lighting = cardProfiles[card].environment
+
+  const [values, set] = useControls(
     'environment',
-    {
+    () => ({
       helpers: false,
       ambientLightIntensity: {
-        value: 1,
+        value: lighting.ambientLightIntensity,
         min: 0,
         max: 20,
         step: 0.01,
         label: 'ambient intensity',
       },
       lightIntensity: {
-        value: 10,
+        value: lighting.lightIntensity,
         min: 0,
         max: 20,
         step: 0.01,
         label: 'light intensity',
       },
       lightPosition: {
-        value: [-8, 10, -6],
+        value: lighting.lightPosition,
         min: 0,
         max: 20,
         step: 0.01,
         label: 'light position',
       },
-      color: '#FFB36A',
-    },
+      color: lighting.color,
+    }),
     { collapsed: true },
   )
+
+  useEffect(() => set(lighting), [lighting, set])
+  return values
 }
